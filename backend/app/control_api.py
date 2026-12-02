@@ -13,10 +13,12 @@ from sqlalchemy.orm import Session
 from app.capsules import Capsule, PortableContract, PortableExperiment
 from app.database import get_engine
 from app.evidence import ExecutionEvidence
+from app.exploration import Exploration, ExplorationRequest, plan_exploration
 from app.project_api import DB
 from app.projects import Project
 from app.records import Definition, Run
 from app.schemas import Contract, Experiment
+from app.tcp_faults import tcp_enabled
 from app.worker import QUEUE_LOCK
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}", tags=["control plane"])
@@ -231,6 +233,7 @@ def validate_fixture(configuration: Experiment) -> None:
         or fault.type
         not in {
             "http_error",
+            "reset",
             "missing_field",
             "changed_type",
             "malformed_json",
@@ -245,19 +248,27 @@ def validate_fixture(configuration: Experiment) -> None:
         raise HTTPException(
             422, "Fault is outside the checkout fixture's supported bounds"
         )
+    if (
+        any(fault.type == "reset" for fault in configuration.faults)
+        and not tcp_enabled()
+    ):
+        raise HTTPException(503, "The dedicated local TCP controller is disabled")
 
 
-def enqueue(
-    db: DB, project_id: UUID, experiment: Definition, contract: dict
-) -> RunView:
+def reserve_queue_capacity(db: DB, count: int) -> None:
     if db.get_bind().dialect.name != "postgresql":
         raise HTTPException(503, "Execution requires PostgreSQL")
     db.execute(select(func.pg_advisory_xact_lock(QUEUE_LOCK)))
     pending = db.scalar(
         select(func.count()).select_from(Run).where(Run.status == "queued")
     )
-    if pending >= 100:
+    if pending + count > 100:
         raise HTTPException(429, "Execution queue is full")
+
+
+def create_run(
+    db: DB, project_id: UUID, experiment: Definition, contract: dict
+) -> RunView:
     run = Run(
         project_id=project_id,
         experiment_id=experiment.id,
@@ -265,9 +276,56 @@ def enqueue(
     )
     db.add(run)
     db.flush()
-    result = RunView.model_validate(run)
+    return RunView.model_validate(run)
+
+
+def enqueue(
+    db: DB, project_id: UUID, experiment: Definition, contract: dict
+) -> RunView:
+    reserve_queue_capacity(db, 1)
+    result = create_run(db, project_id, experiment, contract)
     db.commit()
     return result
+
+
+@router.post("/explorations/preview")
+def preview_exploration(
+    project_id: UUID, matrix: Exploration, db: DB
+) -> list[Experiment]:
+    require_project(db, project_id)
+    experiments = plan_exploration(matrix)
+    for experiment in experiments:
+        validate_fixture(experiment)
+    return experiments
+
+
+@router.post("/explorations", status_code=202)
+def queue_exploration(
+    project_id: UUID, matrix: ExplorationRequest, db: DB
+) -> list[RunView]:
+    contract = db.get(Definition, matrix.contract_id)
+    if (
+        contract is None
+        or contract.kind != "contract"
+        or contract.project_id != project_id
+    ):
+        raise HTTPException(404, "Contract not found")
+    configurations = plan_exploration(matrix)
+    for configuration in configurations:
+        validate_fixture(configuration)
+    reserve_queue_capacity(db, len(configurations))
+    runs = []
+    for configuration in configurations:
+        experiment = Definition(
+            project_id=project_id,
+            kind="experiment",
+            document=configuration.model_dump(mode="json"),
+        )
+        db.add(experiment)
+        db.flush()
+        runs.append(create_run(db, project_id, experiment, contract.document))
+    db.commit()
+    return runs
 
 
 @router.get("/runs/{run_id}/capsule")

@@ -27,4 +27,11 @@ jobs:
           python-version: '3.12'
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
-      - run: uv run --locked python -m pytest -q
+      - name: Verify against PostgreSQL and a private Toxiproxy controller
+        env:
+          CRASHLAB_ENABLE_LOCAL_TOXIPROXY: "1"
+        run: |
+          docker run --rm -d --name crashlab-ci-toxiproxy --network host ghcr.io/shopify/toxiproxy:2.12.0 -host 127.0.0.1 -port 8474
+          trap 'docker stop crashlab-ci-toxiproxy' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8474/version
+          uv run --locked python -m pytest -q

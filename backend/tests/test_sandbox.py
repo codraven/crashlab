@@ -40,8 +40,8 @@ def test_real_http_fault_affects_checkout_compatibility(fault, duration):
     assert asyncio.run(execute(snapshot)).verdict == "failed"
 
 
-@pytest.mark.parametrize("cancel", [False, True])
-def test_sandbox_closes_listener(cancel):
+@pytest.mark.parametrize("outcome", ["success", "cancel", "failure"])
+def test_sandbox_closes_listener(outcome):
     async def scenario():
         ready = asyncio.Event()
         port = None
@@ -52,14 +52,19 @@ def test_sandbox_closes_listener(cancel):
                 port = urlsplit(str(client.base_url)).port
                 assert (await client.get("/observations")).status_code == 200
                 ready.set()
-                if cancel:
+                if outcome == "failure":
+                    raise RuntimeError("Workload failed")
+                if outcome == "cancel":
                     await asyncio.Future()
 
         task = asyncio.create_task(serve())
         await asyncio.wait_for(ready.wait(), timeout=4)
-        if cancel:
+        if outcome == "cancel":
             task.cancel()
             with pytest.raises(asyncio.CancelledError):
+                await task
+        elif outcome == "failure":
+            with pytest.raises(RuntimeError, match="Workload failed"):
                 await task
         else:
             await task
@@ -67,3 +72,36 @@ def test_sandbox_closes_listener(cancel):
             await asyncio.open_connection("127.0.0.1", port)
 
     asyncio.run(scenario())
+
+
+def test_toxiproxy_connection_reset_and_cleanup():
+    import httpx
+
+    from app.tcp_faults import CONTROLLER, PROXY, tcp_enabled
+
+    if not tcp_enabled():
+        pytest.skip("Dedicated loopback Toxiproxy is disabled")
+    snapshot = {
+        "experiment": {
+            "name": "Checkout",
+            "seed": 0,
+            "fixture": "checkout",
+            "faults": [{"target": "checkout", "type": "reset", "duration_ms": 1}],
+        },
+        "contract": {
+            "name": "Compatibility",
+            "rules": [
+                {
+                    "name": "Response shape",
+                    "observation": "compatible_responses",
+                    "operator": "eq",
+                    "expected": 1,
+                }
+            ],
+        },
+    }
+    evidence = asyncio.run(execute(snapshot))
+    assert evidence.verdict == "failed"
+    assert evidence.connection_errors == evidence.fault_hits == 1
+    with httpx.Client(base_url=CONTROLLER, trust_env=False, timeout=2) as client:
+        assert client.get(PROXY).status_code == 404

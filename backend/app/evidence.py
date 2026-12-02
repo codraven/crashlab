@@ -32,5 +32,6 @@ class ExecutionEvidence(BaseModel):
     ) = None
     fault_hits: int = Field(default=0, ge=0, le=20)
     response_count: int = Field(default=0, ge=0, le=20)
+    connection_errors: int = Field(default=0, ge=0, le=20)
     response_timeouts: int = Field(default=0, ge=0, le=20)
     assertions: list[CheckEvidence] = Field(default_factory=list, max_length=32)

@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from contextlib import nullcontext, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -15,6 +16,7 @@ from app.evidence import CheckEvidence, ExecutionEvidence, Verdict
 from app.records import Run
 from app.sandbox import checkout_sandbox
 from app.schemas import Contract, Experiment
+from app.tcp_faults import reset_proxy
 from app.verification import AssertionResult, evaluate
 
 LEASE_SECONDS = 150
@@ -76,7 +78,7 @@ def finish(db: Session, lease: Lease, status: str, evidence: ExecutionEvidence) 
     )
     if run is None:
         return False
-    if run.cancel_requested:
+    if run.cancel_requested and status != "error":
         status, evidence = "cancelled", ExecutionEvidence()
     run.status = status
     run.verdict = evidence.verdict
@@ -103,21 +105,46 @@ async def execute(snapshot: dict) -> ExecutionEvidence:
     if experiment.fixture != "checkout":
         return ExecutionEvidence()
     observed: list[str] = []
-    async with checkout_sandbox(experiment.faults, observed) as client:
+    tcp_reset = bool(experiment.faults and experiment.faults[0].type == "reset")
+    timeouts = 0
+    connection_errors = 0
+    async with checkout_sandbox(
+        [] if tcp_reset else experiment.faults, observed
+    ) as client:
 
-        async def send_order(number: int) -> httpx.Response | None:
+        async def send_order(
+            transport: httpx.AsyncClient, number: int
+        ) -> httpx.Response | None:
+            nonlocal timeouts, connection_errors
             try:
-                return await client.post(f"/orders/{number}", timeout=0.5)
+                return await transport.post(f"/orders/{number}", timeout=0.5)
             except httpx.TimeoutException:
+                timeouts += 1
+                return None
+            except (httpx.ReadError, httpx.WriteError, httpx.RemoteProtocolError):
+                if not tcp_reset:
+                    raise
+                connection_errors += 1
                 return None
 
         async with asyncio.timeout(experiment.timeout_seconds):
-            responses = await asyncio.gather(
-                *(send_order(number) for number in range(experiment.concurrency))
+            if tcp_reset:
+                (await client.get("/observations")).raise_for_status()
+            transport_context = (
+                reset_proxy(client.base_url) if tcp_reset else nullcontext(client)
             )
+            async with transport_context as transport:
+                responses = await asyncio.gather(
+                    *(
+                        send_order(transport, number)
+                        for number in range(experiment.concurrency)
+                    )
+                )
             state = await client.get("/observations")
             state.raise_for_status()
             observations = state.json()
+    if tcp_reset:
+        observed = ["reset"] * connection_errors
     observations["compatible_responses"] = sum(
         response_is_compatible(response) for response in responses
     )
@@ -145,7 +172,8 @@ async def execute(snapshot: dict) -> ExecutionEvidence:
         fault_type=experiment.faults[0].type if experiment.faults else None,
         fault_hits=len(observed),
         response_count=len(responses),
-        response_timeouts=sum(response is None for response in responses),
+        response_timeouts=timeouts,
+        connection_errors=connection_errors,
         assertions=checks,
     )
 
@@ -187,7 +215,8 @@ async def run_until_cancelled(lease: Lease) -> tuple[str, ExecutionEvidence]:
     finally:
         if not task.done():
             task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+            with suppress(asyncio.CancelledError):
+                await task
 
 
 async def serve() -> None:

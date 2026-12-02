@@ -1,14 +1,20 @@
 import asyncio
 import os
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from sqlalchemy import update
+from sqlalchemy.orm import Session
 
+from app import worker
 from app.database import get_engine
 from app.main import app
+from app.records import Run
 from app.worker import claim_next, execute, finish_run
 
 
@@ -140,6 +146,39 @@ def test_postgresql_queue_and_cancellation(monkeypatch):
                 client.post(f"{base}/capsules/import", json=capsule).status_code == 422
             )
 
+            matrix = {
+                "seed": 4,
+                "concurrency_levels": [1, 2],
+                "faults": ["control", "missing_field"],
+                "max_scenarios": 3,
+            }
+            plan = client.post(f"{base}/explorations/preview", json=matrix)
+            assert plan.status_code == 200
+            assert len(plan.json()) == 3
+            batch = client.post(
+                f"{base}/explorations", json={**matrix, "contract_id": contract["id"]}
+            )
+            assert batch.status_code == 202
+            assert len(batch.json()) == 3
+            for item in batch.json():
+                assert (
+                    client.post(f"{base}/runs/{item['id']}/cancel").status_code == 200
+                )
+
+            expired = client.post(endpoint, json={"contract_id": contract["id"]}).json()
+            expired_url = f"{base}/runs/{expired['id']}"
+            lease = claim_next()
+            with Session(get_engine()) as db, db.begin():
+                db.execute(
+                    update(Run)
+                    .where(Run.id == lease.run_id)
+                    .values(lease_until=datetime.now(UTC) - timedelta(seconds=1))
+                )
+            assert not worker.lease_is_active(lease)
+            finish_run(lease, "completed", evidence)
+            assert claim_next() is None
+            assert client.get(expired_url).json()["status"] == "error"
+
             queued = client.post(endpoint, json={"contract_id": contract["id"]}).json()
             queued_url = f"{base}/runs/{queued['id']}"
             assert client.post(f"{queued_url}/cancel").json()["status"] == "cancelled"
@@ -148,3 +187,26 @@ def test_postgresql_queue_and_cancellation(monkeypatch):
         get_engine().dispose()
         get_engine.cache_clear()
         command.downgrade(config, "base")
+
+
+def test_active_cancellation_waits_for_fixture_cleanup(monkeypatch):
+    cleaned = False
+
+    def lease_is_active(lease):
+        return False
+
+    async def execute(snapshot):
+        nonlocal cleaned
+        try:
+            await asyncio.Future()
+        finally:
+            cleaned = True
+
+    monkeypatch.setattr(worker, "execute", execute)
+    monkeypatch.setattr(worker, "lease_is_active", lease_is_active)
+    status, evidence = asyncio.run(
+        worker.run_until_cancelled(worker.Lease(uuid4(), uuid4(), {}))
+    )
+    assert status == "cancelled"
+    assert evidence.verdict == "inconclusive"
+    assert cleaned
