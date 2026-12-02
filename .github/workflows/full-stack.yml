@@ -17,5 +17,15 @@ jobs:
       - run: docker compose up --build -d
       - run: curl --retry 20 --retry-connrefused --retry-delay 2 --fail http://127.0.0.1:4200/api/v1/health
       - run: python frontend/tests/smoke.py
+      - uses: astral-sh/setup-uv@v6
+      - name: Run checkout and wallet regression benchmark
+        working-directory: backend
+        run: uv run --locked python -m benchmarks.checkout > benchmark.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crashlab-benchmark
+          path: backend/benchmark.json
+          if-no-files-found: ignore
       - if: always()
         run: docker compose down -v

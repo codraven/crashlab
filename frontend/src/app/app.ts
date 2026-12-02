@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, JsonPipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -17,20 +17,34 @@ interface Run {
   verdict: string | null;
   cancel_requested: boolean;
 }
+interface Proposal {
+  experiment: { name: string };
+  contract: { name: string };
+  approval_required: true;
+}
+interface BusinessScenario {
+  scenario: string;
+  fixture: 'checkout' | 'wallet';
+  observation: string;
+  operator: string;
+  expected: number;
+}
 interface Evidence {
   fault_type: string | null;
   fault_hits: number;
   response_count: number;
   connection_errors: number;
+  cleanup_failed: boolean;
+  fixture_reachable_after_fault: boolean | null;
   response_timeouts: number;
-  assertions: { rule_index: number; result: { verdict: string; reason: string } }[];
+  assertions: { rule_index: number; observed_value: number | null; result: { verdict: string; reason: string } }[];
 }
 type View = 'Overview' | 'Experiment Studio' | 'Contract Studio' | 'Failure Explorer' | 'Run History';
 const API = '/api/v1';
 
 @Component({
   selector: 'app-root',
-  imports: [DatePipe, FormsModule, MatButtonModule],
+  imports: [DatePipe, JsonPipe, FormsModule, MatButtonModule],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -43,6 +57,10 @@ export class App implements OnInit, OnDestroy {
   readonly projects = signal<Project[]>([]);
   readonly projectId = signal('');
   readonly project = computed(() => this.projects().find(project => project.id === this.projectId()));
+  readonly assistantEnabled = signal(false);
+  readonly proposal = signal<Proposal | null>(null);
+  objective = '';
+  readonly businessScenarios = signal<BusinessScenario[]>([]);
   readonly experiments = signal<Definition[]>([]);
   readonly contracts = signal<Definition[]>([]);
   readonly runs = signal<Run[]>([]);
@@ -64,6 +82,8 @@ export class App implements OnInit, OnDestroy {
   matrixLimit = 12;
   readonly dark = signal(localStorage.getItem('crashlab-theme') !== 'light');
 
+  businessScenario = '';
+  seededDefect = false;
   projectName = '';
   experimentName = '';
   seed = 42;
@@ -76,9 +96,7 @@ export class App implements OnInit, OnDestroy {
     this.duration = fault === 'timeout' ? 1000 : 100;
   }
   contractName = '';
-  observation = 'stock';
-  operator = 'ge';
-  expected = 0;
+  rules = [{ observation: 'stock', operator: 'ge', expected: 0 }];
   experimentId = '';
   contractId = '';
 
@@ -105,6 +123,12 @@ export class App implements OnInit, OnDestroy {
     this.evidence.set(null);
     this.projectId.set(id);
     this.experiments.set([]);
+    this.businessScenarios.set([]);
+    this.assistantEnabled.set(false);
+    this.proposal.set(null);
+    this.objective = '';
+    this.businessScenario = '';
+    this.seededDefect = false;
     this.contracts.set([]);
     this.runs.set([]);
     this.matrixPreview.set([]);
@@ -112,15 +136,20 @@ export class App implements OnInit, OnDestroy {
     this.contractId = '';
     if (!id) return;
     const url = this.projectUrl();
-    const [experiments, contracts, runs] = await Promise.all([
+    const [experiments, contracts, runs, scenarios, assistant] = await Promise.all([
       this.get<Definition[]>(url + '/experiments'),
       this.get<Definition[]>(url + '/contracts'),
       this.get<Run[]>(url + '/runs'),
+      this.get<BusinessScenario[]>(url + '/business-scenarios'),
+      this.get<{ enabled: boolean }>(url + '/assistant'),
     ]);
     if (id !== this.projectId()) return;
     this.experiments.set(experiments);
     this.contracts.set(contracts);
     this.runs.set(runs);
+    this.businessScenarios.set(scenarios);
+    this.assistantEnabled.set(assistant.enabled);
+    this.businessScenario = scenarios[0]?.scenario ?? '';
     this.experimentId = experiments[0]?.id ?? '';
     this.contractId = contracts[0]?.id ?? '';
   }
@@ -147,10 +176,18 @@ export class App implements OnInit, OnDestroy {
     this.notice.set('Experiment saved.');
   }); }
 
+  addRule(): void {
+    if (this.rules.length < 32) this.rules.push({ observation: 'stock', operator: 'ge', expected: 0 });
+  }
+
+  removeRule(index: number): void {
+    if (this.rules.length > 1) this.rules.splice(index, 1);
+  }
+
   saveContract(): void { void this.action(async () => {
     const definition = await this.post<Definition>(this.projectUrl() + '/contracts', {
       name: this.contractName,
-      rules: [{ name: this.observation, observation: this.observation, operator: this.operator, expected: this.expected }],
+      rules: this.rules.map(rule => ({ name: rule.observation, ...rule })),
     });
     this.contracts.update(items => [...items, definition]);
     this.contractId = definition.id;
@@ -166,6 +203,38 @@ export class App implements OnInit, OnDestroy {
     this.open('Run History');
     await this.selectRun(run.id);
   }); }
+
+  propose(): void { void this.action(async () => {
+    this.proposal.set(null);
+    const proposal = await this.post<Proposal>(this.projectUrl() + '/assistant/propose', { objective: this.objective });
+    this.proposal.set(proposal);
+  }); }
+
+  saveProposal(): void { void this.action(async () => {
+    const proposal = this.proposal();
+    if (!proposal) return;
+    const ids = await this.post<{ experiment_id: string; contract_id: string }>(
+      this.projectUrl() + '/assistant/approve', proposal,
+    );
+    await this.selectProject(this.projectId());
+    this.experimentId = ids.experiment_id;
+    this.contractId = ids.contract_id;
+    this.notice.set('Proposal saved. Queue the approved definitions when ready.');
+  }); }
+
+  queueBusiness(): void { void this.action(async () => {
+    const id = this.businessScenario;
+    const run = await this.post<Run>(this.projectUrl() + '/business-scenarios/' + id + '/runs', {
+      seeded_defect: this.seededDefect,
+    });
+    await this.selectProject(this.projectId());
+    this.open('Run History');
+    await this.selectRun(run.id);
+  }); }
+
+  formatScenario(id: string): string {
+    return id.replaceAll('_', ' ').replace(/^./, first => first.toUpperCase());
+  }
 
   toggleMode(mode: string, checked: boolean): void {
     this.selectedModes.update(modes => checked ? [...modes, mode] : modes.filter(item => item !== mode));

@@ -10,7 +10,7 @@
       }
     </nav>
     <section class="sidebar-footer">
-      <span class="signal" aria-hidden="true"></span> Isolated checkout fixture
+      <span class="signal" aria-hidden="true"></span> Isolated test fixtures
     </section>
   </aside>
   <div class="main">
@@ -49,7 +49,7 @@
           @if (project()) {
             <section class="panel">
               <h2>Dependency topology</h2>
-              <div class="topology"><span>Worker</span><i aria-hidden="true"></i><span>Loopback fixture</span><i aria-hidden="true"></i><span>Checkout</span></div>
+              <div class="topology"><span>Worker</span><i aria-hidden="true"></i><span>Loopback fixture</span><i aria-hidden="true"></i><span>Checkout / wallet</span></div>
             </section>
           }
         </div>
@@ -104,6 +104,42 @@
             }
           </section>
         </div>
+        <section class="panel business-scenarios">
+          <h2>Business scenarios</h2>
+          <p>Run a predefined workload and verify the checkout or wallet invariant against either implementation.</p>
+          <form (ngSubmit)="queueBusiness()">
+            <div class="form-row">
+              <label>Business scenario <select name="businessScenario" [(ngModel)]="businessScenario">
+                @for (scenario of businessScenarios(); track scenario.scenario) {
+                  <option [value]="scenario.scenario">{{ formatScenario(scenario.scenario) }} · {{ scenario.fixture }}</option>
+                }
+              </select></label>
+              <label>Implementation <select name="seededDefect" [(ngModel)]="seededDefect">
+                <option [ngValue]="false">Corrected control</option>
+                <option [ngValue]="true">Seeded defect</option>
+              </select></label>
+            </div>
+            @for (scenario of businessScenarios(); track scenario.scenario) {
+              @if (scenario.scenario === businessScenario) {
+                <p>Assertion <code>{{ scenario.observation }} {{ scenario.operator === 'eq' ? '=' : '≥' }} {{ scenario.expected }}</code></p>
+              }
+            }
+            <button mat-flat-button [disabled]="busy() || !businessScenario">Run business scenario</button>
+          </form>
+        </section>
+        @if (assistantEnabled()) {
+          <section class="panel business-scenarios">
+            <h2>Local AI Assistant</h2>
+            <form (ngSubmit)="propose()">
+              <label>Experiment objective <input name="objective" [(ngModel)]="objective" maxlength="1000" required></label>
+              <button mat-stroked-button [disabled]="busy() || !objective.trim()">Generate proposal</button>
+            </form>
+            @if (proposal(); as suggestion) {
+              <pre>{{ suggestion | json }}</pre>
+              <button mat-flat-button [disabled]="busy()" (click)="saveProposal()">Approve and save definitions</button>
+            }
+          </section>
+        }
       } @else if (view() === 'Contract Studio') {
         <h1>Contract Studio</h1>
         <p class="intro">Set an assertion against state observed from the isolated checkout service.</p>
@@ -112,18 +148,28 @@
             <h2>Create contract</h2>
             <form (ngSubmit)="saveContract()">
               <label>Name <input name="contractName" [(ngModel)]="contractName" required maxlength="100"></label>
-              <label>Observation <select name="observation" [(ngModel)]="observation">
+              @for (rule of rules; track rule; let index = $index) {
+                <div class="rule-fields">
+              <label>Observation <select [name]="'observation' + index" [(ngModel)]="rule.observation">
                 <option value="stock">Inventory remaining</option><option value="orders">Order count</option>
                 <option value="inventory_accounted">Inventory accounted for</option>
                 <option value="compatible_responses">Compatible responses</option>
+                <option value="payments">Payments</option><option value="orphan_payments">Orphan payments</option>
+                <option value="reservations">Open reservations</option><option value="webhook_processed">Processed webhooks</option>
+                <option value="webhook_sequence">Webhook sequence</option><option value="wallet_total">Wallet total</option>
+                <option value="ledger_drift">Ledger drift</option>
               </select></label>
               <div class="form-row">
-                <label>Comparison <select name="operator" [(ngModel)]="operator">
+                <label>Comparison <select [name]="'operator' + index" [(ngModel)]="rule.operator">
                   <option value="ge">At least</option><option value="le">At most</option><option value="eq">Equals</option>
                   <option value="ne">Does not equal</option><option value="gt">Greater than</option><option value="lt">Less than</option>
                 </select></label>
-                <label>Expected value <input type="number" name="expected" [(ngModel)]="expected" required></label>
+                <label>Expected value <input type="number" [name]="'expected' + index" [(ngModel)]="rule.expected" required></label>
               </div>
+                  @if (rules.length > 1) { <button mat-stroked-button type="button" (click)="removeRule(index)">Remove assertion</button> }
+                </div>
+              }
+              <button mat-stroked-button type="button" [disabled]="rules.length === 32" (click)="addRule()">Add assertion</button>
               <button mat-flat-button [disabled]="busy() || !contractName.trim()">Save contract</button>
             </form>
           </section>
@@ -197,8 +243,10 @@
                 <h3>Evidence</h3>
                 <p>{{ details.response_count }} requests · {{ details.response_timeouts }} timeouts · {{ details.connection_errors }} connection errors</p>
                 @if (details.fault_type) { <p>{{ details.fault_type }} observed {{ details.fault_hits }} times</p> }
+                @if (details.fixture_reachable_after_fault) { <p>Fixture responded after the fault workload.</p> }
+                @if (details.cleanup_failed) { <p class="callout error">TCP cleanup could not be verified. The next TCP run must reconcile the proxy first.</p> }
                 @for (item of details.assertions; track item.rule_index) {
-                  <div class="assertion"><span>Assertion {{ item.rule_index + 1 }} · {{ item.result.reason }}</span><span class="badge" [attr.data-status]="item.result.verdict">{{ item.result.verdict }}</span></div>
+                  <div class="assertion"><span>Assertion {{ item.rule_index + 1 }} · {{ item.result.reason }} @if (item.observed_value !== null) { · observed {{ item.observed_value }} }</span><span class="badge" [attr.data-status]="item.result.verdict">{{ item.result.verdict }}</span></div>
                 }
               } @else if (run.verdict === 'inconclusive') { <p>Execution ended before the contract could be verified.</p> }
               @if (isActive(run)) {

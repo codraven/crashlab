@@ -2,6 +2,7 @@
 
 import os
 from tempfile import TemporaryDirectory
+from time import monotonic
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
@@ -16,6 +17,7 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
     page.goto(base)
     expect(page.get_by_role("heading", name="Crash your software before the real world does.")).to_be_visible()
 
+    onboarding_started = monotonic()
     page.get_by_label("New project name").fill(f"Checkout QA {uuid4().hex[:8]}")
     page.get_by_role("button", name="Create project").click()
     expect(page.get_by_role("heading", name="Dependency topology")).to_be_visible()
@@ -40,6 +42,7 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
     page.get_by_role("button", name="Queue run").click()
     expect(page.get_by_text("missing_field observed 1 times")).to_be_visible(timeout=20000)
     expect(page.locator(".assertion .badge")).to_have_text("failed")
+    print(f"Warm-stack first evidence in {monotonic() - onboarding_started:.2f} seconds")
     with page.expect_download() as download_info:
         page.get_by_role("button", name="Export capsule").click()
     capsule = directory + "/checkout.json"
@@ -50,6 +53,20 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
     expect(page.get_by_text("missing_field observed 1 times")).to_be_visible(timeout=20000)
     expect(page.locator(".assertion .badge")).to_have_text("failed")
     expect(page.locator(".run-row")).to_have_count(2)
+
+    page.get_by_role("button", name="Experiment Studio", exact=True).click()
+    page.get_by_role("heading", name="Business scenarios").wait_for()
+    page.get_by_label("Business scenario").select_option("wallet_double_debit")
+    page.get_by_label("Implementation").select_option(label="Seeded defect")
+    page.get_by_role("button", name="Run business scenario").click()
+    expect(page.locator(".run-row.current")).to_contain_text("Wallet double debit", timeout=20000)
+    expect(page.locator(".assertion .badge")).to_have_text("failed", timeout=20000)
+
+    page.get_by_role("button", name="Failure Explorer", exact=True).click()
+    page.get_by_role("button", name="Preview matrix").click()
+    expect(page.get_by_text("Checkout · 4 concurrent · missing_field")).to_be_visible()
+    page.get_by_role("button", name="Queue exploration").click()
+    expect(page.get_by_text("4 exploration runs queued.")).to_be_visible()
 
     page.get_by_role("button", name="Light mode").click()
     expect(page.locator(".workspace")).to_have_class("workspace light")
