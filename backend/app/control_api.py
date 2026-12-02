@@ -1,15 +1,23 @@
-from datetime import datetime
+import asyncio
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from fastapi import APIRouter, Header, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, ValidationError
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
+from app.capsules import Capsule, PortableContract, PortableExperiment
+from app.database import get_engine
+from app.evidence import ExecutionEvidence
 from app.project_api import DB
 from app.projects import Project
 from app.records import Definition, Run
 from app.schemas import Contract, Experiment
+from app.worker import QUEUE_LOCK
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}", tags=["control plane"])
 Kind = Literal["experiment", "contract"]
@@ -33,6 +41,8 @@ class RunView(BaseModel):
     project_id: UUID
     experiment_id: UUID
     created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
     status: str
     verdict: str | None
     cancel_requested: bool
@@ -118,6 +128,54 @@ def get_run(project_id: UUID, run_id: UUID, db: DB) -> RunView:
     return RunView.model_validate(run)
 
 
+@router.get("/runs/{run_id}/evidence")
+def run_evidence(project_id: UUID, run_id: UUID, db: DB) -> ExecutionEvidence | None:
+    run = db.scalar(select(Run).where(Run.id == run_id, Run.project_id == project_id))
+    if run is None:
+        raise HTTPException(404, "Run not found")
+    return (
+        ExecutionEvidence.model_validate(run.evidence)
+        if run.evidence is not None
+        else None
+    )
+
+
+def load_run(project_id: UUID, run_id: UUID) -> RunView:
+    with Session(get_engine()) as db:
+        return get_run(project_id, run_id, db)
+
+
+async def run_events(run: RunView, after: int) -> AsyncIterator[str]:
+    while True:
+        terminal = run.status in {"completed", "cancelled", "error"}
+        if after < 1:
+            yield f'id: 1\nevent: queued\ndata: "{run.created_at.isoformat()}"\n\n'
+            after = 1
+        if after < 2 and run.started_at is not None:
+            yield f'id: 2\nevent: running\ndata: "{run.started_at.isoformat()}"\n\n'
+            after = 2
+        if terminal:
+            if after < 3:
+                yield f"id: 3\nevent: finished\ndata: {run.model_dump_json()}\n\n"
+            return
+        await asyncio.sleep(0.5)
+        run = await asyncio.to_thread(load_run, run.project_id, run.id)
+
+
+@router.get("/runs/{run_id}/events")
+async def stream_run(
+    project_id: UUID,
+    run_id: UUID,
+    last_event_id: Annotated[int, Header(ge=0, le=3)] = 0,
+) -> StreamingResponse:
+    run = await asyncio.to_thread(load_run, project_id, run_id)
+    return StreamingResponse(
+        run_events(run, last_event_id),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @router.post("/runs/{run_id}/cancel")
 def cancel_run(project_id: UUID, run_id: UUID, db: DB) -> RunView:
     run = db.scalar(
@@ -129,6 +187,7 @@ def cancel_run(project_id: UUID, run_id: UUID, db: DB) -> RunView:
         raise HTTPException(404, "Run not found")
     if run.status == "queued":
         run.status = "cancelled"
+        run.finished_at = datetime.now(UTC)
         run.verdict = "inconclusive"
         run.cancel_requested = True
     if run.status == "running":
@@ -159,9 +218,12 @@ def queue_run(
         or contract.kind != "contract"
     ):
         raise HTTPException(404, "Experiment or contract not found")
-    if db.get_bind().dialect.name != "postgresql":
-        raise HTTPException(503, "Execution requires PostgreSQL")
     configuration = Experiment.model_validate(experiment.document)
+    validate_fixture(configuration)
+    return enqueue(db, project_id, experiment, contract.document)
+
+
+def validate_fixture(configuration: Experiment) -> None:
     if configuration.fixture != "checkout":
         raise HTTPException(422, "Select the built-in checkout fixture")
     if len(configuration.faults) > 1 or any(
@@ -183,13 +245,94 @@ def queue_run(
         raise HTTPException(
             422, "Fault is outside the checkout fixture's supported bounds"
         )
+
+
+def enqueue(
+    db: DB, project_id: UUID, experiment: Definition, contract: dict
+) -> RunView:
+    if db.get_bind().dialect.name != "postgresql":
+        raise HTTPException(503, "Execution requires PostgreSQL")
+    db.execute(select(func.pg_advisory_xact_lock(QUEUE_LOCK)))
+    pending = db.scalar(
+        select(func.count()).select_from(Run).where(Run.status == "queued")
+    )
+    if pending >= 100:
+        raise HTTPException(429, "Execution queue is full")
     run = Run(
         project_id=project_id,
-        experiment_id=experiment_id,
-        snapshot={"experiment": experiment.document, "contract": contract.document},
+        experiment_id=experiment.id,
+        snapshot={"experiment": experiment.document, "contract": contract},
     )
     db.add(run)
     db.flush()
     result = RunView.model_validate(run)
     db.commit()
     return result
+
+
+@router.get("/runs/{run_id}/capsule")
+def export_capsule(project_id: UUID, run_id: UUID, db: DB) -> Capsule:
+    run = db.scalar(select(Run).where(Run.id == run_id, Run.project_id == project_id))
+    if run is None:
+        raise HTTPException(404, "Run not found")
+    if run.status != "completed" or run.evidence is None:
+        raise HTTPException(409, "A completed run with evidence is required")
+    experiment = {**run.snapshot["experiment"], "name": "Checkout replay"}
+    contract = {
+        "name": "Checkout contract",
+        "rules": [
+            {**rule, "name": "Checkout assertion"}
+            for rule in run.snapshot["contract"]["rules"]
+        ],
+    }
+    try:
+        return Capsule(
+            version=1,
+            experiment=PortableExperiment.model_validate(experiment),
+            contract=PortableContract.model_validate(contract),
+            evidence=ExecutionEvidence.model_validate(run.evidence),
+        )
+    except ValidationError:
+        raise HTTPException(
+            409, "This contract contains non-portable assertions"
+        ) from None
+
+
+class ImportedCapsule(BaseModel):
+    experiment_id: UUID
+    contract_id: UUID
+
+
+def store_capsule(project_id: UUID, capsule: Capsule) -> ImportedCapsule:
+    with Session(get_engine()) as db, db.begin():
+        require_project(db, project_id)
+        experiment = Definition(
+            project_id=project_id,
+            kind="experiment",
+            document=capsule.experiment.model_dump(mode="json"),
+        )
+        contract = Definition(
+            project_id=project_id,
+            kind="contract",
+            document=capsule.contract.model_dump(mode="json"),
+        )
+        db.add_all([experiment, contract])
+        db.flush()
+        return ImportedCapsule(experiment_id=experiment.id, contract_id=contract.id)
+
+
+@router.post("/capsules/import", status_code=201)
+async def import_capsule(project_id: UUID, request: Request) -> ImportedCapsule:
+    if request.headers.get("content-type", "").split(";", 1)[0] != "application/json":
+        raise HTTPException(415, "Capsules use application/json")
+    payload = bytearray()
+    async for chunk in request.stream():
+        if len(payload) + len(chunk) > 16384:
+            raise HTTPException(413, "Capsule exceeds 16 KiB")
+        payload.extend(chunk)
+    try:
+        capsule = Capsule.model_validate_json(payload)
+    except ValidationError:
+        raise HTTPException(422, "Invalid capsule schema") from None
+    validate_fixture(capsule.experiment)
+    return await asyncio.to_thread(store_capsule, project_id, capsule)

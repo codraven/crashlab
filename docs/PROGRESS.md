@@ -16,8 +16,9 @@ schema validator, and scalar assertion evaluation.
   collection, detailed assertion results and recovery windows.
 - [ ] 6. SafeChange, SyncLab and DependencyZero. Add supported workloads and
   evidence of observed fault effects.
-- [ ] 7. Evidence and Failure Capsules. Add durable events, SSE, portable
-  capsules, validated imports and isolated replay.
+- [ ] 7. Evidence and Failure Capsules. Durable run transitions, SSE resume,
+  assertion and fault counts, checkout JSON capsule and replay implemented.
+  Per-request correlation, baseline comparisons and cross-fixture support remain.
 - [ ] 8. Angular frontend. Build integrated dashboard, topology, studios,
   timeline, investigation and regression views.
 - [ ] 9. Failure Explorer. Add bounded, seeded single and pairwise exploration.
@@ -40,8 +41,11 @@ schema validator, and scalar assertion evaluation.
 - Expanded sandbox suite with PostgreSQL 16: 23 passed, zero skipped.
   Exercised real loopback HTTP timeouts, HTTP 503, missing fields, changed types,
   malformed JSON, and listener shutdown on normal completion and cancellation.
+- Latest full backend suite: 23 passed with PostgreSQL 16, zero skipped.
+  Also verified evidence persistence, SSE resume, checkout capsule round-trip
+  and replay (one control), plus oversized and unauthorized capsule rejection.
 - TCP fault injection, full cleanup suite, benchmark detection, false positives,
-  replay, browser tests, core coverage, and onboarding targets remain unmeasured.
+  replay rate, browser tests, core coverage, and onboarding targets remain unmeasured.
 
 ## Resume
 

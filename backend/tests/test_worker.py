@@ -38,11 +38,11 @@ def test_checkout_contract():
             ],
         },
     }
-    assert asyncio.run(execute(snapshot)) == "passed"
+    assert asyncio.run(execute(snapshot)).verdict == "passed"
     snapshot["contract"]["rules"][1]["expected"] = 11
-    assert asyncio.run(execute(snapshot)) == "failed"
+    assert asyncio.run(execute(snapshot)).verdict == "failed"
     snapshot["contract"]["rules"][1]["observation"] = "nonexistent"
-    assert asyncio.run(execute(snapshot)) == "inconclusive"
+    assert asyncio.run(execute(snapshot)).verdict == "inconclusive"
 
 
 def test_postgresql_queue_and_cancellation(monkeypatch):
@@ -87,10 +87,58 @@ def test_postgresql_queue_and_cancellation(monkeypatch):
             lease = claim_next()
             assert str(lease.run_id) == run["id"]
             assert claim_next() is None
-            assert asyncio.run(execute(lease.snapshot)) == "passed"
+            assert asyncio.run(execute(lease.snapshot)).verdict == "passed"
             assert client.post(f"{run_url}/cancel").json()["cancel_requested"]
-            finish_run(lease, "completed", "passed")
+            finish_run(lease, "completed", asyncio.run(execute(lease.snapshot)))
             assert client.get(run_url).json()["status"] == "cancelled"
+            stream = client.get(f"{run_url}/events", headers={"Last-Event-ID": "1"})
+            assert stream.status_code == 200
+            assert "event: queued" not in stream.text
+            assert "event: running" in stream.text
+            assert "event: finished" in stream.text
+            assert client.get(f"{run_url}/evidence").json()["verdict"] == "inconclusive"
+
+            completed = client.post(
+                endpoint, json={"contract_id": contract["id"]}
+            ).json()
+            completed_url = f"{base}/runs/{completed['id']}"
+            lease = claim_next()
+            evidence = asyncio.run(execute(lease.snapshot))
+            finish_run(lease, "completed", evidence)
+            assert (
+                client.get(f"{completed_url}/evidence").json() == evidence.model_dump()
+            )
+
+            capsule = client.get(f"{completed_url}/capsule").json()
+            assert capsule["version"] == 1
+            assert capsule["experiment"]["name"] == "Checkout replay"
+            assert capsule["evidence"] == evidence.model_dump()
+            imported = client.post(f"{base}/capsules/import", json=capsule)
+            assert imported.status_code == 201
+            ids = imported.json()
+            replay = client.post(
+                f"{base}/experiments/{ids['experiment_id']}/runs",
+                json={"contract_id": ids["contract_id"]},
+            )
+            assert replay.status_code == 202
+            lease = claim_next()
+            replay_evidence = asyncio.run(execute(lease.snapshot))
+            assert replay_evidence == evidence
+            finish_run(lease, "completed", replay_evidence)
+            assert (
+                client.post(
+                    f"{base}/capsules/import",
+                    content=b"x" * 16385,
+                    headers={"Content-Type": "application/json"},
+                ).status_code
+                == 413
+            )
+            capsule["experiment"]["faults"] = [
+                {"target": "other", "type": "http_error", "duration_ms": 1}
+            ]
+            assert (
+                client.post(f"{base}/capsules/import", json=capsule).status_code == 422
+            )
 
             queued = client.post(endpoint, json={"contract_id": contract["id"]}).json()
             queued_url = f"{base}/runs/{queued['id']}"

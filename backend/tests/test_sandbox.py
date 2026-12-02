@@ -37,7 +37,7 @@ def test_real_http_fault_affects_checkout_compatibility(fault, duration):
             ],
         },
     }
-    assert asyncio.run(execute(snapshot)) == "failed"
+    assert asyncio.run(execute(snapshot)).verdict == "failed"
 
 
 @pytest.mark.parametrize("cancel", [False, True])

@@ -49,3 +49,19 @@ Persist resource IDs before applying faults and correlate observation events
 with fault activation. Cleanup must run on normal completion, failure and
 cancellation. Reconcile resources on worker restart and quarantine on
 unverified cleanup. Keep raw target responses and credentials out of evidence.
+
+## Evidence and portable fixture replay
+
+`GET /runs/{run_id}/events` emits queued, running and finished state
+transitions as SSE events. IDs 1–3 enable reconnect using `Last-Event-ID`.
+The stream ends at a terminal status. `GET /runs/{run_id}/evidence` returns
+the handler hit count, HTTP counts and ordered assertion results recorded
+with completion. User-defined names and raw target bodies are omitted.
+
+`GET /runs/{run_id}/capsule` exports a completed checkout run as version 1
+JSON. It preserves the fixture configuration and supported numeric,
+boolean or null assertions, and replaces display names with fixed labels.
+`POST /capsules/import` accepts up to 16 KiB of JSON and creates immutable
+definitions in the requested project. It does not store imported evidence
+as a measurement. Replay uses the usual run endpoint with the two returned
+IDs. No external paths, hosts, credentials or archive extraction are used.

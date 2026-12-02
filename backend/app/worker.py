@@ -11,10 +11,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_engine
+from app.evidence import CheckEvidence, ExecutionEvidence, Verdict
 from app.records import Run
 from app.sandbox import checkout_sandbox
 from app.schemas import Contract, Experiment
-from app.verification import evaluate
+from app.verification import AssertionResult, evaluate
 
 LEASE_SECONDS = 150
 QUEUE_LOCK = 614973208
@@ -41,6 +42,7 @@ def claim(db: Session) -> Lease | None:
             # A process-local sandbox has no external side effects to clean up.
             active.status = "error"
             active.verdict = "inconclusive"
+            active.finished_at = now
             active.lease_token = None
             active.lease_until = None
         return None
@@ -55,27 +57,31 @@ def claim(db: Session) -> Lease | None:
         return None
     token = uuid4()
     run.status = "running"
+    run.started_at = now
     run.lease_token = token
     run.lease_until = now + timedelta(seconds=LEASE_SECONDS)
     return Lease(run.id, token, run.snapshot)
 
 
-def finish(db: Session, lease: Lease, status: str, verdict: str) -> bool:
+def finish(db: Session, lease: Lease, status: str, evidence: ExecutionEvidence) -> bool:
     run = db.scalar(
         select(Run)
         .where(
             Run.id == lease.run_id,
             Run.status == "running",
             Run.lease_token == lease.token,
+            Run.lease_until > func.now(),
         )
         .with_for_update()
     )
     if run is None:
         return False
     if run.cancel_requested:
-        status, verdict = "cancelled", "inconclusive"
+        status, evidence = "cancelled", ExecutionEvidence()
     run.status = status
-    run.verdict = verdict
+    run.verdict = evidence.verdict
+    run.evidence = evidence.model_dump(mode="json")
+    run.finished_at = datetime.now(UTC)
     run.lease_token = None
     run.lease_until = None
     return True
@@ -91,11 +97,11 @@ def response_is_compatible(response: httpx.Response | None) -> bool:
     return isinstance(body, dict) and type(body.get("accepted")) is bool
 
 
-async def execute(snapshot: dict) -> str:
+async def execute(snapshot: dict) -> ExecutionEvidence:
     experiment = Experiment.model_validate(snapshot["experiment"])
     contract = Contract.model_validate(snapshot["contract"])
     if experiment.fixture != "checkout":
-        return "inconclusive"
+        return ExecutionEvidence()
     observed: list[str] = []
     async with checkout_sandbox(experiment.faults, observed) as client:
 
@@ -112,20 +118,36 @@ async def execute(snapshot: dict) -> str:
             state = await client.get("/observations")
             state.raise_for_status()
             observations = state.json()
-    if experiment.faults and not observed:
-        return "inconclusive"
     observations["compatible_responses"] = sum(
         response_is_compatible(response) for response in responses
     )
-    results = [
-        evaluate(observations[rule.observation], rule.expected, rule.operator).verdict
-        if rule.observation in observations
-        else "inconclusive"
-        for rule in contract.rules
+    checks = [
+        CheckEvidence(
+            rule_index=index,
+            result=evaluate(
+                observations[rule.observation], rule.expected, rule.operator
+            )
+            if rule.observation in observations
+            else AssertionResult(
+                verdict="inconclusive", reason="Observation unavailable"
+            ),
+        )
+        for index, rule in enumerate(contract.rules)
     ]
-    if "inconclusive" in results:
-        return "inconclusive"
-    return "failed" if "failed" in results else "passed"
+    verdicts = {check.result.verdict for check in checks}
+    verdict: Verdict = "passed"
+    if (experiment.faults and not observed) or "inconclusive" in verdicts:
+        verdict = "inconclusive"
+    elif "failed" in verdicts:
+        verdict = "failed"
+    return ExecutionEvidence(
+        verdict=verdict,
+        fault_type=experiment.faults[0].type if experiment.faults else None,
+        fault_hits=len(observed),
+        response_count=len(responses),
+        response_timeouts=sum(response is None for response in responses),
+        assertions=checks,
+    )
 
 
 def claim_next() -> Lease | None:
@@ -133,9 +155,9 @@ def claim_next() -> Lease | None:
         return claim(db)
 
 
-def finish_run(lease: Lease, status: str, verdict: str) -> None:
+def finish_run(lease: Lease, status: str, evidence: ExecutionEvidence) -> None:
     with Session(get_engine()) as db, db.begin():
-        finish(db, lease, status, verdict)
+        finish(db, lease, status, evidence)
 
 
 def lease_is_active(lease: Lease) -> bool:
@@ -146,6 +168,7 @@ def lease_is_active(lease: Lease) -> bool:
                     Run.id == lease.run_id,
                     Run.status == "running",
                     Run.lease_token == lease.token,
+                    Run.lease_until > func.now(),
                     Run.cancel_requested.is_(False),
                 )
             )
@@ -153,12 +176,12 @@ def lease_is_active(lease: Lease) -> bool:
         )
 
 
-async def run_until_cancelled(lease: Lease) -> tuple[str, str]:
+async def run_until_cancelled(lease: Lease) -> tuple[str, ExecutionEvidence]:
     task = asyncio.create_task(execute(lease.snapshot))
     try:
         while not task.done():
             if not await asyncio.to_thread(lease_is_active, lease):
-                return "cancelled", "inconclusive"
+                return "cancelled", ExecutionEvidence()
             await asyncio.wait({task}, timeout=0.2)
         return "completed", task.result()
     finally:
@@ -173,12 +196,14 @@ async def serve() -> None:
             lease = await asyncio.to_thread(claim_next)
             if lease is not None:
                 try:
-                    status, verdict = await run_until_cancelled(lease)
+                    status, evidence = await run_until_cancelled(lease)
                 except Exception:  # noqa: BLE001 - contain errors at the worker boundary.
                     logger.warning("Run %s could not complete", lease.run_id)
-                    await asyncio.to_thread(finish_run, lease, "error", "inconclusive")
+                    await asyncio.to_thread(
+                        finish_run, lease, "error", ExecutionEvidence()
+                    )
                 else:
-                    await asyncio.to_thread(finish_run, lease, status, verdict)
+                    await asyncio.to_thread(finish_run, lease, status, evidence)
                 continue
         except Exception:  # noqa: BLE001 - contain errors at the worker boundary.
             logger.warning("Worker could not update the execution queue")
