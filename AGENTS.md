@@ -1,0 +1,2 @@
+# CrashLab engineering instructions
+Read docs/IMPLEMENTATION.md before changes. Follow milestones in order. Use typed Python and TypeScript, validate inputs, keep AI optional, and never fabricate test results. Only test developer-owned isolated environments. No production targets, unrestricted SQL, secrets in artifacts, or Docker socket in web API. Run tests before marking work complete. Record tradeoffs; stop affected operations on safety blockers. Keep main protected; use reviewable branches.
