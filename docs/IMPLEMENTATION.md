@@ -65,3 +65,44 @@ boolean or null assertions, and replaces display names with fixed labels.
 definitions in the requested project. It does not store imported evidence
 as a measurement. Replay uses the usual run endpoint with the two returned
 IDs. No external paths, hosts, credentials or archive extraction are used.
+
+## Fixture contracts and workloads
+
+Experiment submissions use a named built-in fixture. Checkout compatibility
+runs issue 1–20 requests against an ephemeral order service. The HTTP fault
+proxy uses a distinct loopback listener and forwards only fixed order and
+observation paths. It can remove the accepted field, change its type, emit
+invalid JSON, delay responses, time out requests, or return HTTP 503.
+A dedicated Toxiproxy process provides a real TCP reset. The worker verifies
+the upstream before and after the TCP experiment and confirms proxy removal.
+
+The business scenario catalog pairs named workloads with expected observations.
+Checkout checks payment uniqueness, inventory non-negativity, order/payment
+consistency, reservation release, concurrent restock conservation, webhook
+idempotency, and event ordering. Wallet checks balance conservation and agreement
+between ledger entries and balances. Corrected and seeded runs use the same
+request schedule. The samples run over real HTTP with per-run in-memory
+application state.
+
+The contract is a bounded conjunction of scalar assertions over actual fixture
+state. Steps use exact types for equality and numeric values for order
+comparisons. Unknown observations, a missing verified transport fault, or an
+unsupported assertion produce an inconclusive verdict. Evidence includes
+numeric observed values, response counters, machine-readable assertion results,
+and listener reachability following the fault workload.
+
+## Operating model
+
+The worker supervises a global FIFO queue with up to 100 waiting jobs and one
+active job across workers. Checkout matrices combine up to eight concurrency
+levels and eight fault conditions, deduplicate axes, and pick up to 24 pairs in
+seeded order. Batch admission is atomic and each selected workload has a
+10-second deadline. `POST /explorations/preview` calculates the same plan without
+admitting a job. `POST /explorations` with a project contract ID queues the batch.
+
+The control plane supports local browser writes from its own origin and limits
+JSON body size to 64 KiB. The AI adapter is optional and talks only to an
+existing localhost model. It emits structured drafts and persists approved
+definitions in one transaction. No experiment execution follows automatically.
+The worker emits an OpenTelemetry-compatible `crashlab.run` span when an SDK
+tracer provider is configured, with run ID, status and verdict attributes.
