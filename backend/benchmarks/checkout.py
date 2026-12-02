@@ -1,9 +1,11 @@
 """Measure the supported checkout compatibility and transport cases end to end."""
 
 import json
+import os
 import time
 from uuid import uuid4
 
+from app.business import WORKLOADS
 from app.cli import local_client
 
 CASES = (
@@ -59,12 +61,7 @@ def benchmark(api: str = "http://127.0.0.1:4200") -> dict:
                 },
             )["id"]
 
-        def execute(experiment: str, contract_id: str) -> tuple[dict, dict]:
-            run = call(
-                "POST",
-                f"{project}/experiments/{experiment}/runs",
-                {"contract_id": contract_id},
-            )
+        def wait(run: dict) -> tuple[dict, dict]:
             url = f"{project}/runs/{run['id']}"
             deadline = time.monotonic() + 15
             while run["status"] in {"queued", "running"}:
@@ -74,6 +71,23 @@ def benchmark(api: str = "http://127.0.0.1:4200") -> dict:
                 run = call("GET", url)
             return run, call("GET", url + "/evidence")
 
+        def execute(experiment: str, contract_id: str) -> tuple[dict, dict]:
+            return wait(
+                call(
+                    "POST",
+                    f"{project}/experiments/{experiment}/runs",
+                    {"contract_id": contract_id},
+                )
+            )
+
+        def replay_matches(run: dict, evidence: dict) -> bool:
+            capsule = call("GET", f"{project}/runs/{run['id']}/capsule")
+            imported = call("POST", f"{project}/capsules/import", capsule)
+            replay, replay_evidence = execute(
+                imported["experiment_id"], imported["contract_id"]
+            )
+            return replay["status"] == "completed" and replay_evidence == evidence
+
         control_id = create([])
         cases = []
         for fault, duration in CASES:
@@ -82,23 +96,35 @@ def benchmark(api: str = "http://127.0.0.1:4200") -> dict:
                 [{"target": "checkout", "type": fault, "duration_ms": duration}]
             )
             run, evidence = execute(experiment, contract["id"])
-            capsule = call("GET", f"{project}/runs/{run['id']}/capsule")
-            imported = call("POST", f"{project}/capsules/import", capsule)
-            replay, replay_evidence = execute(
-                imported["experiment_id"], imported["contract_id"]
-            )
             cases.append(
                 {
                     "case": fault,
                     "control": control["verdict"],
                     "detected": run["verdict"] == "failed"
                     and evidence["fault_hits"] == 1,
-                    "replayed": replay["status"] == "completed"
-                    and replay_evidence == evidence,
+                    "replayed": replay_matches(run, evidence),
+                }
+            )
+        for scenario in WORKLOADS:
+            endpoint = f"{project}/business-scenarios/{scenario}/runs"
+            control, _ = wait(call("POST", endpoint, {"seeded_defect": False}))
+            run, evidence = wait(call("POST", endpoint, {"seeded_defect": True}))
+            cases.append(
+                {
+                    "case": scenario,
+                    "control": control["verdict"],
+                    "detected": run["verdict"] == "failed",
+                    "replayed": replay_matches(run, evidence),
                 }
             )
         return {"cases": cases}
 
 
 if __name__ == "__main__":
-    print(json.dumps(benchmark(), indent=2))
+    report = benchmark(os.environ.get("CRASHLAB_WEB_URL", "http://127.0.0.1:4200"))
+    print(json.dumps(report, indent=2))
+    if not all(
+        case["control"] == "passed" and case["detected"] and case["replayed"]
+        for case in report["cases"]
+    ):
+        raise SystemExit(1)

@@ -8,20 +8,23 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import httpx
+from opentelemetry import trace
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.business import WORKLOADS, ecommerce, wallet
 from app.database import get_engine
 from app.evidence import CheckEvidence, ExecutionEvidence, Verdict
 from app.records import Run
-from app.sandbox import checkout_sandbox
+from app.sandbox import checkout_sandbox, fixture_sandbox
 from app.schemas import Contract, Experiment
-from app.tcp_faults import reset_proxy
+from app.tcp_faults import ProxyCleanupError, reset_proxy
 from app.verification import AssertionResult, evaluate
 
 LEASE_SECONDS = 150
 QUEUE_LOCK = 614973208
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer("crashlab.worker")
 
 
 @dataclass(frozen=True)
@@ -102,8 +105,37 @@ def response_is_compatible(response: httpx.Response | None) -> bool:
 async def execute(snapshot: dict) -> ExecutionEvidence:
     experiment = Experiment.model_validate(snapshot["experiment"])
     contract = Contract.model_validate(snapshot["contract"])
-    if experiment.fixture != "checkout":
+    if experiment.fixture is None:
         return ExecutionEvidence()
+    if experiment.scenario is not None:
+        workload = WORKLOADS[experiment.scenario]
+        if experiment.fixture != workload.fixture or experiment.faults:
+            return ExecutionEvidence()
+        defect = experiment.scenario if experiment.seeded_defect else None
+        fixture = (
+            ecommerce(defect) if workload.fixture == "checkout" else wallet(defect)
+        )
+        async with (
+            fixture_sandbox(fixture) as client,
+            asyncio.timeout(experiment.timeout_seconds),
+        ):
+            if workload.parallel:
+                responses = await asyncio.gather(
+                    *(client.post(path) for path in workload.requests)
+                )
+            else:
+                responses = [await client.post(path) for path in workload.requests]
+            for response in responses:
+                response.raise_for_status()
+            state = await client.get("/observations")
+            state.raise_for_status()
+        return assess(contract, state.json(), response_count=len(responses))
+    return await execute_checkout(experiment, contract)
+
+
+async def execute_checkout(
+    experiment: Experiment, contract: Contract
+) -> ExecutionEvidence:
     observed: list[str] = []
     tcp_reset = bool(experiment.faults and experiment.faults[0].type == "reset")
     timeouts = 0
@@ -148,9 +180,31 @@ async def execute(snapshot: dict) -> ExecutionEvidence:
     observations["compatible_responses"] = sum(
         response_is_compatible(response) for response in responses
     )
+    return assess(
+        contract,
+        observations,
+        response_count=len(responses),
+        fault_type=experiment.faults[0].type if experiment.faults else None,
+        fault_hits=len(observed),
+        timeouts=timeouts,
+        connection_errors=connection_errors,
+    )
+
+
+def assess(
+    contract: Contract,
+    observations: dict,
+    *,
+    response_count: int,
+    fault_type=None,
+    fault_hits: int = 0,
+    timeouts: int = 0,
+    connection_errors: int = 0,
+) -> ExecutionEvidence:
     checks = [
         CheckEvidence(
             rule_index=index,
+            observed_value=observations.get(rule.observation),
             result=evaluate(
                 observations[rule.observation], rule.expected, rule.operator
             )
@@ -163,15 +217,16 @@ async def execute(snapshot: dict) -> ExecutionEvidence:
     ]
     verdicts = {check.result.verdict for check in checks}
     verdict: Verdict = "passed"
-    if (experiment.faults and not observed) or "inconclusive" in verdicts:
+    if (fault_type and not fault_hits) or "inconclusive" in verdicts:
         verdict = "inconclusive"
     elif "failed" in verdicts:
         verdict = "failed"
     return ExecutionEvidence(
         verdict=verdict,
-        fault_type=experiment.faults[0].type if experiment.faults else None,
-        fault_hits=len(observed),
-        response_count=len(responses),
+        fault_type=fault_type,
+        fixture_reachable_after_fault=True if fault_type else None,
+        fault_hits=fault_hits,
+        response_count=response_count,
         response_timeouts=timeouts,
         connection_errors=connection_errors,
         assertions=checks,
@@ -205,6 +260,19 @@ def lease_is_active(lease: Lease) -> bool:
 
 
 async def run_until_cancelled(lease: Lease) -> tuple[str, ExecutionEvidence]:
+    with tracer.start_as_current_span(
+        "crashlab.run",
+        attributes={"crashlab.run.id": str(lease.run_id)},
+        record_exception=False,
+        set_status_on_exception=False,
+    ) as span:
+        status, evidence = await supervise_run(lease)
+        span.set_attribute("crashlab.run.status", status)
+        span.set_attribute("crashlab.run.verdict", evidence.verdict)
+        return status, evidence
+
+
+async def supervise_run(lease: Lease) -> tuple[str, ExecutionEvidence]:
     task = asyncio.create_task(execute(lease.snapshot))
     try:
         while not task.done():
@@ -226,6 +294,16 @@ async def serve() -> None:
             if lease is not None:
                 try:
                     status, evidence = await run_until_cancelled(lease)
+                except ProxyCleanupError:
+                    logger.warning(
+                        "Run %s could not verify TCP proxy cleanup", lease.run_id
+                    )
+                    await asyncio.to_thread(
+                        finish_run,
+                        lease,
+                        "error",
+                        ExecutionEvidence(cleanup_failed=True),
+                    )
                 except Exception:  # noqa: BLE001 - contain errors at the worker boundary.
                     logger.warning("Run %s could not complete", lease.run_id)
                     await asyncio.to_thread(

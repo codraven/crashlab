@@ -12,40 +12,20 @@ from fastapi import FastAPI, HTTPException, Response
 from app.schemas import Fault
 
 
-def checkout_service(faults: list[Fault], observed: list[str]) -> FastAPI:
+def checkout_service() -> FastAPI:
     app = FastAPI(openapi_url=None)
     stock = 10
     orders: set[int] = set()
     lock = asyncio.Lock()
-    fault = faults[0] if faults else None
 
-    @app.post("/orders/{number}", response_model=None)
-    async def order(number: int) -> dict | Response:
+    @app.post("/orders/{number}")
+    async def order(number: int) -> dict:
         nonlocal stock
-        if fault is not None:
-            if fault.type == "http_error":
-                observed.append(fault.type)
-                raise HTTPException(503, "Injected fixture failure")
-            if fault.type in {"latency", "timeout"}:
-                observed.append(fault.type)
-                await asyncio.sleep(fault.duration_ms / 1000)
-                if fault.type == "timeout":
-                    raise HTTPException(504, "Injected fixture timeout")
         async with lock:
             if stock and number not in orders:
                 stock -= 1
                 orders.add(number)
-            response = {"accepted": number in orders, "number": number}
-        if fault is not None and fault.type == "missing_field":
-            observed.append(fault.type)
-            del response["accepted"]
-        if fault is not None and fault.type == "changed_type":
-            observed.append(fault.type)
-            response["accepted"] = str(response["accepted"])
-        if fault is not None and fault.type == "malformed_json":
-            observed.append(fault.type)
-            return Response(content="{", media_type="application/json")
-        return response
+            return {"accepted": number in orders, "number": number}
 
     @app.get("/observations")
     async def observations() -> dict:
@@ -55,6 +35,45 @@ def checkout_service(faults: list[Fault], observed: list[str]) -> FastAPI:
                 "orders": len(orders),
                 "inventory_accounted": stock + len(orders),
             }
+
+    return app
+
+
+def http_fault_proxy(
+    upstream: httpx.AsyncClient, fault: Fault, observed: list[str]
+) -> FastAPI:
+    app = FastAPI(openapi_url=None)
+
+    @app.post("/orders/{number}", response_model=None)
+    async def order(number: int) -> dict | Response:
+        if fault.type == "http_error":
+            observed.append(fault.type)
+            raise HTTPException(503, "Injected fixture failure")
+        if fault.type in {"latency", "timeout"}:
+            observed.append(fault.type)
+            await asyncio.sleep(fault.duration_ms / 1000)
+            if fault.type == "timeout":
+                raise HTTPException(504, "Injected fixture timeout")
+
+        reply = await upstream.post(f"/orders/{number}")
+        reply.raise_for_status()
+        if fault.type == "malformed_json":
+            observed.append(fault.type)
+            return Response(content="{", media_type="application/json")
+        body = reply.json()
+        if fault.type == "missing_field":
+            observed.append(fault.type)
+            del body["accepted"]
+        if fault.type == "changed_type":
+            observed.append(fault.type)
+            body["accepted"] = str(body["accepted"])
+        return body
+
+    @app.get("/observations")
+    async def observe() -> dict:
+        reply = await upstream.get("/observations")
+        reply.raise_for_status()
+        return reply.json()
 
     return app
 
@@ -97,7 +116,18 @@ class FixtureServer(uvicorn.Server):
 async def checkout_sandbox(
     faults: list[Fault], observed: list[str]
 ) -> AsyncIterator[httpx.AsyncClient]:
-    app = checkout_service(faults, observed)
+    async with fixture_sandbox(checkout_service()) as client:
+        if not faults:
+            yield client
+            return
+        async with fixture_sandbox(
+            http_fault_proxy(client, faults[0], observed)
+        ) as proxy:
+            yield proxy
+
+
+@asynccontextmanager
+async def fixture_sandbox(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
     server = FixtureServer(
         uvicorn.Config(
             app,

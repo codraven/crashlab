@@ -11,6 +11,7 @@ class CheckEvidence(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     rule_index: int = Field(ge=0, le=31)
+    observed_value: int | None = None
     result: AssertionResult
 
 
@@ -30,6 +31,8 @@ class ExecutionEvidence(BaseModel):
         ]
         | None
     ) = None
+    fixture_reachable_after_fault: bool | None = None
+    cleanup_failed: bool = False
     fault_hits: int = Field(default=0, ge=0, le=20)
     response_count: int = Field(default=0, ge=0, le=20)
     connection_errors: int = Field(default=0, ge=0, le=20)

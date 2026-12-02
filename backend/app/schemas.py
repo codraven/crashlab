@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.business import Fixture, Scenario
+
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
@@ -22,7 +24,9 @@ class Fault(StrictModel):
 
 
 class Experiment(StrictModel):
-    fixture: Literal["checkout"] | None = None
+    fixture: Fixture | None = None
+    scenario: Scenario | None = None
+    seeded_defect: bool = False
     name: str = Field(min_length=1, max_length=100)
     seed: int = Field(ge=0, le=4294967295)
     timeout_seconds: int = Field(default=120, ge=1, le=120)

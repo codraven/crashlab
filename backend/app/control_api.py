@@ -4,12 +4,15 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
+import httpx
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.assistant import Proposal, ProposalRequest, local_model, suggest
+from app.business import WORKLOADS, Scenario
 from app.capsules import Capsule, PortableContract, PortableExperiment
 from app.database import get_engine
 from app.evidence import ExecutionEvidence
@@ -17,7 +20,7 @@ from app.exploration import Exploration, ExplorationRequest, plan_exploration
 from app.project_api import DB
 from app.projects import Project
 from app.records import Definition, Run
-from app.schemas import Contract, Experiment
+from app.schemas import Contract, Experiment, Rule, StrictModel
 from app.tcp_faults import tcp_enabled
 from app.worker import QUEUE_LOCK
 
@@ -226,6 +229,20 @@ def queue_run(
 
 
 def validate_fixture(configuration: Experiment) -> None:
+    if configuration.scenario is not None:
+        if (
+            WORKLOADS[configuration.scenario].fixture != configuration.fixture
+            or configuration.faults
+        ):
+            raise HTTPException(
+                422,
+                "Select a matching built-in business fixture without transport faults",
+            )
+        return
+    if configuration.seeded_defect:
+        raise HTTPException(
+            422, "Select a business scenario before enabling a seeded defect"
+        )
     if configuration.fixture != "checkout":
         raise HTTPException(422, "Select the built-in checkout fixture")
     if len(configuration.faults) > 1 or any(
@@ -328,6 +345,63 @@ def queue_exploration(
     return runs
 
 
+@router.get("/business-scenarios")
+def business_scenarios(project_id: UUID, db: DB) -> list[dict]:
+    require_project(db, project_id)
+    return [
+        {
+            "scenario": scenario,
+            "fixture": workload.fixture,
+            "observation": workload.observation,
+            "operator": workload.operator,
+            "expected": workload.expected,
+        }
+        for scenario, workload in WORKLOADS.items()
+    ]
+
+
+class BusinessRunRequest(StrictModel):
+    seeded_defect: bool = False
+
+
+@router.post("/business-scenarios/{scenario}/runs", status_code=202)
+def queue_business_scenario(
+    project_id: UUID, scenario: Scenario, configuration: BusinessRunRequest, db: DB
+) -> RunView:
+    require_project(db, project_id)
+    reserve_queue_capacity(db, 1)
+    workload = WORKLOADS[scenario]
+    experiment = Experiment(
+        name=scenario.replace("_", " ").capitalize(),
+        fixture=workload.fixture,
+        seed=0,
+        scenario=scenario,
+        seeded_defect=configuration.seeded_defect,
+        timeout_seconds=10,
+    )
+    contract = Contract(
+        name=experiment.name,
+        rules=[
+            Rule(
+                name=workload.observation,
+                observation=workload.observation,
+                operator=workload.operator,
+                expected=workload.expected,
+            )
+        ],
+    )
+    definition = Definition(
+        project_id=project_id,
+        kind="experiment",
+        document=experiment.model_dump(mode="json"),
+    )
+    db.add(definition)
+    db.flush()
+    result = create_run(db, project_id, definition, contract.model_dump(mode="json"))
+    db.commit()
+    return result
+
+
 @router.get("/runs/{run_id}/capsule")
 def export_capsule(project_id: UUID, run_id: UUID, db: DB) -> Capsule:
     run = db.scalar(select(Run).where(Run.id == run_id, Run.project_id == project_id))
@@ -335,11 +409,16 @@ def export_capsule(project_id: UUID, run_id: UUID, db: DB) -> Capsule:
         raise HTTPException(404, "Run not found")
     if run.status != "completed" or run.evidence is None:
         raise HTTPException(409, "A completed run with evidence is required")
-    experiment = {**run.snapshot["experiment"], "name": "Checkout replay"}
+    label = (
+        "Wallet"
+        if run.snapshot["experiment"].get("fixture") == "wallet"
+        else "Checkout"
+    )
+    experiment = {**run.snapshot["experiment"], "name": f"{label} replay"}
     contract = {
-        "name": "Checkout contract",
+        "name": f"{label} contract",
         "rules": [
-            {**rule, "name": "Checkout assertion"}
+            {**rule, "name": f"{label} assertion"}
             for rule in run.snapshot["contract"]["rules"]
         ],
     }
@@ -361,22 +440,31 @@ class ImportedCapsule(BaseModel):
     contract_id: UUID
 
 
+def store_pair(
+    db: DB,
+    project_id: UUID,
+    experiment: Experiment,
+    contract: Contract | PortableContract,
+) -> ImportedCapsule:
+    require_project(db, project_id)
+    definitions = [
+        Definition(
+            project_id=project_id, kind=kind, document=body.model_dump(mode="json")
+        )
+        for kind, body in (("experiment", experiment), ("contract", contract))
+    ]
+    db.add_all(definitions)
+    db.flush()
+    result = ImportedCapsule(
+        experiment_id=definitions[0].id, contract_id=definitions[1].id
+    )
+    db.commit()
+    return result
+
+
 def store_capsule(project_id: UUID, capsule: Capsule) -> ImportedCapsule:
-    with Session(get_engine()) as db, db.begin():
-        require_project(db, project_id)
-        experiment = Definition(
-            project_id=project_id,
-            kind="experiment",
-            document=capsule.experiment.model_dump(mode="json"),
-        )
-        contract = Definition(
-            project_id=project_id,
-            kind="contract",
-            document=capsule.contract.model_dump(mode="json"),
-        )
-        db.add_all([experiment, contract])
-        db.flush()
-        return ImportedCapsule(experiment_id=experiment.id, contract_id=contract.id)
+    with Session(get_engine()) as db:
+        return store_pair(db, project_id, capsule.experiment, capsule.contract)
 
 
 @router.post("/capsules/import", status_code=201)
@@ -394,3 +482,43 @@ async def import_capsule(project_id: UUID, request: Request) -> ImportedCapsule:
         raise HTTPException(422, "Invalid capsule schema") from None
     validate_fixture(capsule.experiment)
     return await asyncio.to_thread(store_capsule, project_id, capsule)
+
+
+@router.get("/assistant")
+def assistant_status(project_id: UUID, db: DB) -> dict[str, bool]:
+    require_project(db, project_id)
+    return {"enabled": local_model() is not None}
+
+
+@router.post("/assistant/propose")
+async def propose(project_id: UUID, request: ProposalRequest) -> Proposal:
+    model = local_model()
+    if model is None:
+        raise HTTPException(503, "The optional local model is disabled")
+
+    def check_project() -> None:
+        with Session(get_engine()) as db:
+            require_project(db, project_id)
+
+    await asyncio.to_thread(check_project)
+    try:
+        proposal = await suggest(model, request.objective)
+        validate_fixture(proposal.experiment)
+    except (
+        httpx.HTTPError,
+        HTTPException,
+        KeyError,
+        TimeoutError,
+        TypeError,
+        ValueError,
+    ) as error:
+        raise HTTPException(
+            502, "The local model did not return a valid proposal"
+        ) from error
+    return proposal
+
+
+@router.post("/assistant/approve", status_code=201)
+def approve_proposal(project_id: UUID, proposal: Proposal, db: DB) -> ImportedCapsule:
+    validate_fixture(proposal.experiment)
+    return store_pair(db, project_id, proposal.experiment, proposal.contract)

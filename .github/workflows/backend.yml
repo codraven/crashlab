@@ -34,4 +34,5 @@ jobs:
           docker run --rm -d --name crashlab-ci-toxiproxy --network host ghcr.io/shopify/toxiproxy:2.12.0 -host 127.0.0.1 -port 8474
           trap 'docker stop crashlab-ci-toxiproxy' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8474/version
-          uv run --locked python -m pytest -q
+          uv run --locked coverage run --branch --source=app.worker,app.verification,app.sandbox,app.tcp_faults,app.exploration,app.business -m pytest -q
+          uv run --locked coverage report --fail-under=85

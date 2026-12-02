@@ -1,36 +1,43 @@
 # Backend development
-Python 3.12+ and uv required.
+
+Use Python 3.12+ and uv. Start a private local PostgreSQL 16 database and set
+`CRASHLAB_DATABASE_URL` using the `postgresql+psycopg://` scheme.
 
 ```sh
 cd backend
-uv sync
-uv run pytest -q
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-Open http://127.0.0.1:8000/docs. The validation endpoint checks the experiment schema. See the fixture instructions below for runnable experiments.
-
-## PostgreSQL control plane
-
-Set `CRASHLAB_DATABASE_URL` to a PostgreSQL URL using the
-`postgresql+psycopg://` scheme. From `backend` run:
-
-```sh
 uv sync --locked
 uv run --locked alembic upgrade head
-uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
+uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8090
 ```
 
 In another terminal with the same database URL run
-`uv run --locked python -m app.worker`. The only runnable experiment currently
-selects `"fixture": "checkout"`. Supply an empty fault list for a control or
-one fault with target `checkout` for a mutated run. Supported faults are
-`http_error`, `missing_field`, `changed_type`, `malformed_json`, `latency`
-(1–499 ms), and `timeout` (750–5,000 ms). Checkout observations are `stock`,
-`orders`, `inventory_accounted`, and `compatible_responses`.
-See `/docs` for the run request and read endpoints.
+`uv run --locked python -m app.worker`. The API documentation is available at
+http://127.0.0.1:8090/docs. Existing installations with a manually created
+`projects` table can stamp `0001_projects` after verifying the table matches that
+revision, then upgrade to head.
 
-If adopting a database with a manually created `projects` table, verify that
-it matches revision `0001_projects` before stamping that revision and upgrading.
-Use a separate disposable database for `CRASHLAB_TEST_DATABASE_URL` because the
-test suite downgrades its schema during teardown.
+## Local adapters
+
+Set `CRASHLAB_ENABLE_LOCAL_TOXIPROXY=1` for both the API and worker to enable
+TCP resets. Run a dedicated Toxiproxy 2.12.x controller on **127.0.0.1:8474**
+in the worker's network namespace. CrashLab reserves the proxy name
+`crashlab-checkout`. Never share that controller with another workload.
+
+Optional AI is off by default. For a host-run API with an existing,
+JSON-schema-capable local Ollama model on **127.0.0.1:11434**, set
+`CRASHLAB_LOCAL_AI_MODEL` to its installed model name. This enables proposal
+generation in Experiment Studio. Approval saves definitions. Queuing is a
+separate user action. No external model service is required.
+
+## Tests and benchmark
+
+```sh
+uv run --locked python -m pytest -q
+uv run --locked python -m benchmarks.checkout
+```
+
+For the full test suite set `CRASHLAB_TEST_DATABASE_URL` to a disposable
+PostgreSQL database. The integration suite downgrades its application schema at
+teardown. TCP cases require the dedicated controller with its enable flag.
+The benchmark defaults to the local web stack on port 4200. To use the API
+directly set `CRASHLAB_WEB_URL=http://127.0.0.1:8090`.

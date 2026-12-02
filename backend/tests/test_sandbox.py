@@ -105,3 +105,30 @@ def test_toxiproxy_connection_reset_and_cleanup():
     assert evidence.connection_errors == evidence.fault_hits == 1
     with httpx.Client(base_url=CONTROLLER, trust_env=False, timeout=2) as client:
         assert client.get(PROXY).status_code == 404
+
+
+def test_tcp_cleanup_failure_blocks_new_proxy(monkeypatch):
+    import httpx
+
+    from app.tcp_faults import PROXY, ProxyCleanupError, reset_proxy
+
+    attempts = []
+    make_client = httpx.AsyncClient
+
+    def respond(request):
+        attempts.append((request.method, request.url.path))
+        return httpx.Response(503)
+
+    def client(**options):
+        return make_client(transport=httpx.MockTransport(respond), **options)
+
+    monkeypatch.setenv("CRASHLAB_ENABLE_LOCAL_TOXIPROXY", "1")
+    monkeypatch.setattr(httpx, "AsyncClient", client)
+
+    async def scenario():
+        async with reset_proxy(httpx.URL("http://127.0.0.1:12345")):
+            pytest.fail("A proxy was created following failed cleanup")
+
+    with pytest.raises(ProxyCleanupError):
+        asyncio.run(scenario())
+    assert attempts == [("DELETE", PROXY)]

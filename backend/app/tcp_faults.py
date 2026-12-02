@@ -15,13 +15,21 @@ def tcp_enabled() -> bool:
     return os.environ.get("CRASHLAB_ENABLE_LOCAL_TOXIPROXY") == "1"
 
 
+class ProxyCleanupError(RuntimeError):
+    """The controller could not prove that the reserved listener was removed."""
+
+
 async def clear_proxy(controller: httpx.AsyncClient) -> None:
-    response = await controller.delete(PROXY)
-    if response.status_code not in {204, 404}:
-        response.raise_for_status()
-        raise RuntimeError("Unexpected proxy cleanup response")
-    if (await controller.get(PROXY)).status_code != 404:
-        raise RuntimeError("Could not verify proxy cleanup")
+    try:
+        response = await controller.delete(PROXY)
+        if response.status_code not in {204, 404}:
+            raise ProxyCleanupError("Unexpected proxy cleanup response")
+        if (await controller.get(PROXY)).status_code != 404:
+            raise ProxyCleanupError("Could not verify proxy cleanup")
+    except httpx.HTTPError as error:
+        raise ProxyCleanupError(
+            "Could not reach the dedicated proxy controller"
+        ) from error
 
 
 @asynccontextmanager
