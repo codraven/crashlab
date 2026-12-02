@@ -12,3 +12,31 @@ Each milestone requires tests and documentation. Benchmark seeded defects: dupli
 
 ## References for further verification
 https://antithesis.com/docs/ ; https://github.com/Shopify/toxiproxy ; https://github.com/chaos-mesh/chaos-mesh ; https://docs.steadybit.com/ ; https://wiremock.org/docs/ . Developer requests to investigate: Toxiproxy issues 647, 641, 518, 447, 414. Do not claim uniqueness or demand without evidence.
+
+## Control plane and execution states
+
+Project-scoped endpoints live under `/api/v1/projects/{project_id}`. POST to
+`/experiments` and `/contracts` to create immutable definitions. GET either
+collection with `limit` and `offset`. POST
+`/experiments/{experiment_id}/runs` with a matching project's
+`contract_id` to persist a run with an immutable snapshot of both definitions.
+GET `/runs` for history or `/runs/{run_id}` for a single run. POST
+`/runs/{run_id}/cancel` to cancel a queued run or request cancellation of
+a running one. FastAPI serves the request and response schemas at `/docs`.
+
+Run transitions are queued to running, queued to cancelled, or running to
+completed, cancelled, or error. Execution status and business verdict are
+independent. PostgreSQL serializes claims using a transaction-scoped advisory
+lock. Claims use FIFO order with an ID tie-breaker, a fencing token, and a
+lease that exceeds the workload deadline. Expired leases make the run
+inconclusive. The initial checkout uses per-run process memory and only
+built-in observations so an expired worker leaves no external resources.
+A cancellation request recorded before finalization wins over the workload
+verdict. Active interruption is future work.
+
+External fixture execution requires a different lifecycle. Resolve names
+against an operator-owned registry and allocate an isolated test network.
+Persist resource IDs before applying faults and correlate observation events
+with fault activation. Cleanup must run on normal completion, failure and
+cancellation. Reconcile resources on worker restart and quarantine on
+unverified cleanup. Keep raw target responses and credentials out of evidence.
