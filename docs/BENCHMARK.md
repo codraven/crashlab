@@ -17,7 +17,7 @@ does not report passed. The raw measurements are in
 | Ten requested seeded defects, including breaking API shape | 10/10 | 10/10 | 0/10 |
 | All measured cases, including additional response and network conditions | 15/15 | 15/15 | 0/15 |
 
-There were 45 experiment executions across the expanded suite. The six transport
+There were 45 experiment executions across the expanded suite. The same protocol also passed against the Docker Compose stack on GitHub Actions. [CI run and report artifact](https://github.com/codraven/crashlab/actions/runs/46823074918) The six transport
 conditions were missing field, changed type, malformed JSON, HTTP 503, timeout,
 and TCP reset. The other nine cases exercise domain defects in the bundled
 checkout and wallet implementations. Latency injection is supported and excluded
