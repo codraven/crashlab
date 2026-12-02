@@ -1,0 +1,21 @@
+name: Full-stack browser smoke
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    env:
+      CRASHLAB_POSTGRES_PASSWORD: crashlab_ci_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - run: docker compose up --build -d
+      - run: curl --retry 20 --retry-connrefused --retry-delay 2 --fail http://127.0.0.1:4200/api/v1/health
+      - run: python frontend/tests/smoke.py
+      - if: always()
+        run: docker compose down -v

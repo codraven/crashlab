@@ -1,0 +1,55 @@
+services:
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: crashlab
+      POSTGRES_PASSWORD: ${CRASHLAB_POSTGRES_PASSWORD:?set CRASHLAB_POSTGRES_PASSWORD}
+      POSTGRES_DB: crashlab
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crashlab"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    build: ./backend
+    environment: &backend-env
+      CRASHLAB_DATABASE_URL: postgresql+psycopg://crashlab:${CRASHLAB_POSTGRES_PASSWORD}@database/crashlab
+    depends_on:
+      database:
+        condition: service_healthy
+    command: ["alembic", "upgrade", "head"]
+  api:
+    build: ./backend
+    environment:
+      <<: *backend-env
+      CRASHLAB_ENABLE_LOCAL_TOXIPROXY: "1"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8090:8000"
+  worker:
+    build: ./backend
+    environment:
+      <<: *backend-env
+      CRASHLAB_ENABLE_LOCAL_TOXIPROXY: "1"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["python", "-m", "app.worker"]
+    init: true
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    network_mode: service:worker
+    command: ["-host", "127.0.0.1", "-port", "8474"]
+  frontend:
+    build: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:4200:8080"
+volumes:
+  data:
