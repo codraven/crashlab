@@ -29,10 +29,19 @@ completed, cancelled, or error. Execution status and business verdict are
 independent. PostgreSQL serializes claims using a transaction-scoped advisory
 lock. Claims use FIFO order with an ID tie-breaker, a fencing token, and a
 lease that exceeds the workload deadline. Expired leases make the run
-inconclusive. The initial checkout uses per-run process memory and only
-built-in observations so an expired worker leaves no external resources.
-A cancellation request recorded before finalization wins over the workload
-verdict. Active interruption is future work.
+inconclusive. The checkout uses per-run process memory and an ephemeral loopback HTTP
+listener. An expired worker leaves no persistent fixture resources. The worker
+polls for cancellation every 200 ms while running and closes the fixture on
+exit. A cancellation request recorded before finalization wins over the
+workload verdict.
+
+The checkout worker only sends fixed paths to its own loopback port with proxy
+environment variables and redirects disabled. One eligible fault can be applied
+to its order route for the workload. Missing-field, type-change and malformed
+JSON mutations affect the HTTP response. Latency delays service processing and
+a timeout causes the client deadline to expire. A service-side observation
+confirms the handler reached the fault. The runtime returns inconclusive when
+an advertised fault was never reached.
 
 External fixture execution requires a different lifecycle. Resolve names
 against an operator-owned registry and allocate an isolated test network.

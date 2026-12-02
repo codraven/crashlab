@@ -8,9 +8,10 @@ schema validator, and scalar assertion evaluation.
 - [x] 2. Control plane. Alembic migrations, project-scoped immutable
   experiments and contracts, durable run records, run listing and cancellation.
 - [ ] 3. Durable worker and sandbox. PostgreSQL lease claims, expiry and
-  cancellation state are implemented. A fresh in-memory checkout is the only
-  eligible fixture. External resource lifecycle, cleanup and quarantine remain.
-- [ ] 4. TCP and HTTP fault adapters. Implement and verify against isolated fixtures.
+  cancellation state are implemented. A fresh checkout runs on an ephemeral loopback listener. Cleanup is tested
+  on success and task cancellation. External resource lifecycle and quarantine remain.
+- [ ] 4. TCP and HTTP fault adapters. Verified local HTTP status, timeout, and
+  response mutation faults. Toxiproxy and a separate programmable HTTP proxy remain.
 - [ ] 5. Business contract engine. Add typed observations, read-only evidence
   collection, detailed assertion results and recovery windows.
 - [ ] 6. SafeChange, SyncLab and DependencyZero. Add supported workloads and
@@ -36,8 +37,11 @@ schema validator, and scalar assertion evaluation.
   Exercised SQLite and PostgreSQL Alembic upgrade/check/downgrade, control-plane
   API, lease claim, queued and running cancellation state, and checkout
   verdicts. FastAPI emitted a TestClient/httpx deprecation warning.
-- Fault injection, benchmark detection, false positives, replay, browser tests,
-  core coverage, cleanup and sample onboarding targets have no measurements.
+- Expanded sandbox suite with PostgreSQL 16: 23 passed, zero skipped.
+  Exercised real loopback HTTP timeouts, HTTP 503, missing fields, changed types,
+  malformed JSON, and listener shutdown on normal completion and cancellation.
+- TCP fault injection, full cleanup suite, benchmark detection, false positives,
+  replay, browser tests, core coverage, and onboarding targets remain unmeasured.
 
 ## Resume
 
@@ -45,5 +49,5 @@ Read AGENTS.md and docs/IMPLEMENTATION.md. Run the backend suite from the
 locked environment and point CRASHLAB_TEST_DATABASE_URL to a disposable
 PostgreSQL database. The worker integration test drops its application tables
 on teardown. Start with external sandbox resource ownership and cleanup
-reconciliation before making network experiments available. Competitive
+reconciliation before making experiments against external services available. Competitive
 research remains unverified.

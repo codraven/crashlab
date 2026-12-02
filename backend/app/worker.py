@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
+import httpx
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_engine
 from app.records import Run
+from app.sandbox import checkout_sandbox
 from app.schemas import Contract, Experiment
 from app.verification import evaluate
 
@@ -79,33 +81,42 @@ def finish(db: Session, lease: Lease, status: str, verdict: str) -> bool:
     return True
 
 
+def response_is_compatible(response: httpx.Response | None) -> bool:
+    if response is None or not response.is_success:
+        return False
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    return isinstance(body, dict) and type(body.get("accepted")) is bool
+
+
 async def execute(snapshot: dict) -> str:
     experiment = Experiment.model_validate(snapshot["experiment"])
     contract = Contract.model_validate(snapshot["contract"])
-    if experiment.fixture != "checkout" or experiment.faults:
+    if experiment.fixture != "checkout":
         return "inconclusive"
+    observed: list[str] = []
+    async with checkout_sandbox(experiment.faults, observed) as client:
 
-    # Every run starts with its own inventory and order ledger.
-    stock = 10
-    orders: set[int] = set()
-    lock = asyncio.Lock()
+        async def send_order(number: int) -> httpx.Response | None:
+            try:
+                return await client.post(f"/orders/{number}", timeout=0.5)
+            except httpx.TimeoutException:
+                return None
 
-    async def order(number: int) -> None:
-        nonlocal stock
-        async with lock:
-            if stock and number not in orders:
-                stock -= 1
-                orders.add(number)
-
-    async with asyncio.timeout(experiment.timeout_seconds):
-        await asyncio.gather(
-            *(order(number) for number in range(experiment.concurrency))
-        )
-    observations = {
-        "stock": stock,
-        "orders": len(orders),
-        "inventory_accounted": stock + len(orders),
-    }
+        async with asyncio.timeout(experiment.timeout_seconds):
+            responses = await asyncio.gather(
+                *(send_order(number) for number in range(experiment.concurrency))
+            )
+            state = await client.get("/observations")
+            state.raise_for_status()
+            observations = state.json()
+    if experiment.faults and not observed:
+        return "inconclusive"
+    observations["compatible_responses"] = sum(
+        response_is_compatible(response) for response in responses
+    )
     results = [
         evaluate(observations[rule.observation], rule.expected, rule.operator).verdict
         if rule.observation in observations
@@ -127,18 +138,47 @@ def finish_run(lease: Lease, status: str, verdict: str) -> None:
         finish(db, lease, status, verdict)
 
 
+def lease_is_active(lease: Lease) -> bool:
+    with Session(get_engine()) as db:
+        return (
+            db.scalar(
+                select(Run.id).where(
+                    Run.id == lease.run_id,
+                    Run.status == "running",
+                    Run.lease_token == lease.token,
+                    Run.cancel_requested.is_(False),
+                )
+            )
+            is not None
+        )
+
+
+async def run_until_cancelled(lease: Lease) -> tuple[str, str]:
+    task = asyncio.create_task(execute(lease.snapshot))
+    try:
+        while not task.done():
+            if not await asyncio.to_thread(lease_is_active, lease):
+                return "cancelled", "inconclusive"
+            await asyncio.wait({task}, timeout=0.2)
+        return "completed", task.result()
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
 async def serve() -> None:
     while True:
         try:
             lease = await asyncio.to_thread(claim_next)
             if lease is not None:
                 try:
-                    verdict = await execute(lease.snapshot)
+                    status, verdict = await run_until_cancelled(lease)
                 except Exception:  # noqa: BLE001 - contain errors at the worker boundary.
                     logger.warning("Run %s could not complete", lease.run_id)
                     await asyncio.to_thread(finish_run, lease, "error", "inconclusive")
                 else:
-                    await asyncio.to_thread(finish_run, lease, "completed", verdict)
+                    await asyncio.to_thread(finish_run, lease, status, verdict)
                 continue
         except Exception:  # noqa: BLE001 - contain errors at the worker boundary.
             logger.warning("Worker could not update the execution queue")

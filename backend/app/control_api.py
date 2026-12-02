@@ -161,10 +161,28 @@ def queue_run(
         raise HTTPException(404, "Experiment or contract not found")
     if db.get_bind().dialect.name != "postgresql":
         raise HTTPException(503, "Execution requires PostgreSQL")
-    if experiment.document.get("fixture") != "checkout" or experiment.document.get(
-        "faults"
+    configuration = Experiment.model_validate(experiment.document)
+    if configuration.fixture != "checkout":
+        raise HTTPException(422, "Select the built-in checkout fixture")
+    if len(configuration.faults) > 1 or any(
+        fault.target != "checkout"
+        or fault.type
+        not in {
+            "http_error",
+            "missing_field",
+            "changed_type",
+            "malformed_json",
+            "latency",
+            "timeout",
+        }
+        or not 1 <= fault.duration_ms <= 5000
+        or (fault.type == "timeout" and fault.duration_ms < 750)
+        or (fault.type == "latency" and fault.duration_ms >= 500)
+        for fault in configuration.faults
     ):
-        raise HTTPException(422, "Select the built-in checkout fixture with no faults")
+        raise HTTPException(
+            422, "Fault is outside the checkout fixture's supported bounds"
+        )
     run = Run(
         project_id=project_id,
         experiment_id=experiment_id,

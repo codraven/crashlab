@@ -1,4 +1,5 @@
 from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -8,7 +9,15 @@ class StrictModel(BaseModel):
 
 class Fault(StrictModel):
     target: str = Field(pattern=r"^[a-zA-Z0-9_-]+$", max_length=80)
-    type: Literal["timeout", "latency", "reset", "http_error", "missing_field"]
+    type: Literal[
+        "timeout",
+        "latency",
+        "reset",
+        "http_error",
+        "missing_field",
+        "changed_type",
+        "malformed_json",
+    ]
     duration_ms: int = Field(ge=1, le=120000)
 
 
