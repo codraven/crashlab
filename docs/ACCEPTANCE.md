@@ -1,0 +1,347 @@
+# Product acceptance ledger
+
+Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; no push workflow runs returned for this head. Historical evidence is not final verification. All rows start Not Tested; update only with evidence, commit, conditions and date. Completion = Pass / applicable mandatory rows; blocked and untested remain in denominator. Split composite rows when needed; record rationale for any non-applicable item. No product acceptance claim is made by this ledger.
+
+## 1. Baseline
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 1.1 | Current commits/branches/CI | Not Tested | — |
+| 1.2 | architecture and docs | Not Tested | — |
+| 1.3 | existing test baseline | Not Tested | — |
+| 1.4 | defect inventory | Not Tested | — |
+| 1.5 | coordination | Not Tested | — |
+
+## 2. Onboarding
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 2.1 | Purpose | Not Tested | — |
+| 2.2 | guided action | Not Tested | — |
+| 2.3 | automatic setup | Not Tested | — |
+| 2.4 | actual progress | Not Tested | — |
+| 2.5 | direct evidence | Not Tested | — |
+| 2.6 | advanced bypass | Not Tested | — |
+| 2.7 | first experiment <=60s | Not Tested | — |
+
+## 3. Navigation
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 3.1 | Active page/project | Not Tested | — |
+| 3.2 | pre-project navigation | Not Tested | — |
+| 3.3 | refresh | Not Tested | — |
+| 3.4 | deep links | Not Tested | — |
+| 3.5 | empty/loading/success/error | Not Tested | — |
+| 3.6 | consistent UI | Not Tested | — |
+| 3.7 | both themes | Not Tested | — |
+
+## 4. Configuration
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 4.1 | Terminology/help | Not Tested | — |
+| 4.2 | defaults | Not Tested | — |
+| 4.3 | basic/advanced | Not Tested | — |
+| 4.4 | field/range/combination validation | Not Tested | — |
+| 4.5 | review | Not Tested | — |
+| 4.6 | duplicate prevention | Not Tested | — |
+| 4.7 | preserve inputs | Not Tested | — |
+| 4.8 | all types | Not Tested | — |
+
+## 5. Contracts
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 5.1 | Plain explanation/examples | Not Tested | — |
+| 5.2 | full details | Not Tested | — |
+| 5.3 | review/duplicate/edit where supported | Not Tested | — |
+| 5.4 | associations | Not Tested | — |
+| 5.5 | validation | Not Tested | — |
+| 5.6 | historical evidence | Not Tested | — |
+| 5.7 | passing/failing | Not Tested | — |
+
+## 6. Execution
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 6.1 | Queued/running/completed/failed/infrastructure states | Not Tested | — |
+| 6.2 | real progress | Not Tested | — |
+| 6.3 | duplicate prevention | Not Tested | — |
+| 6.4 | worker/API/network recovery | Not Tested | — |
+| 6.5 | history consistency | Not Tested | — |
+| 6.6 | defect vs execution failure | Not Tested | — |
+| 6.7 | safe retry/cancel | Not Tested | — |
+
+## 7. Evidence
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 7.1 | What failed | Not Tested | — |
+| 7.2 | expected/actual | Not Tested | — |
+| 7.3 | violated contract | Not Tested | — |
+| 7.4 | injected fault | Not Tested | — |
+| 7.5 | impact | Not Tested | — |
+| 7.6 | measured evidence | Not Tested | — |
+| 7.7 | reproduction | Not Tested | — |
+| 7.8 | plain summary | Not Tested | — |
+| 7.9 | corrected comparison | Not Tested | — |
+
+## 8. Explorer
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 8.1 | Matrix explanation/count | Not Tested | — |
+| 8.2 | accurate preview | Not Tested | — |
+| 8.3 | invalidation | Not Tested | — |
+| 8.4 | confirmed execution match | Not Tested | — |
+| 8.5 | limits | Not Tested | — |
+| 8.6 | summary | Not Tested | — |
+| 8.7 | individual evidence | Not Tested | — |
+| 8.8 | partial recovery | Not Tested | — |
+
+## 9. Replay
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 9.1 | Visible action | Not Tested | — |
+| 9.2 | import usability | Not Tested | — |
+| 9.3 | malformed/incompatible validation | Not Tested | — |
+| 9.4 | configuration preview | Not Tested | — |
+| 9.5 | original preservation | Not Tested | — |
+| 9.6 | replay distinction | Not Tested | — |
+| 9.7 | deterministic reproduction | Not Tested | — |
+| 9.8 | differences | Not Tested | — |
+
+## 10. Export
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 10.1 | Discoverability | Not Tested | — |
+| 10.2 | capsules | Not Tested | — |
+| 10.3 | all formats | Not Tested | — |
+| 10.4 | filenames | Not Tested | — |
+| 10.5 | completeness | Not Tested | — |
+| 10.6 | openability | Not Tested | — |
+| 10.7 | round trip | Not Tested | — |
+| 10.8 | secret exclusion | Not Tested | — |
+
+## 11. Recovery
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 11.1 | Invalid inputs | Not Tested | — |
+| 11.2 | missing config | Not Tested | — |
+| 11.3 | backend unavailable | Not Tested | — |
+| 11.4 | worker unavailable | Not Tested | — |
+| 11.5 | database failure | Not Tested | — |
+| 11.6 | timeout | Not Tested | — |
+| 11.7 | network interruption | Not Tested | — |
+| 11.8 | invalid capsule | Not Tested | — |
+| 11.9 | duplicates | Not Tested | — |
+| 11.10 | empty data | Not Tested | — |
+| 11.11 | unexpected response | Not Tested | — |
+| 11.12 | execution failure | Not Tested | — |
+| 11.13 | refresh | Not Tested | — |
+| 11.14 | actionable safe errors | Not Tested | — |
+
+## 12. Responsive
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 12.1 | 320px | Not Tested | — |
+| 12.2 | 375px | Not Tested | — |
+| 12.3 | 390px | Not Tested | — |
+| 12.4 | 768px | Not Tested | — |
+| 12.5 | 1024px | Not Tested | — |
+| 12.6 | 1440px | Not Tested | — |
+| 12.7 | 1920px | Not Tested | — |
+| 12.8 | portrait/landscape | Not Tested | — |
+| 12.9 | navigation/forms/tables/dialogs/charts/evidence/upload | Not Tested | — |
+| 12.10 | no overflow or clipping | Not Tested | — |
+
+## 13. Accessibility
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 13.1 | Keyboard | Not Tested | — |
+| 13.2 | tab order | Not Tested | — |
+| 13.3 | focus | Not Tested | — |
+| 13.4 | names/labels | Not Tested | — |
+| 13.5 | contrast both themes | Not Tested | — |
+| 13.6 | non-color status | Not Tested | — |
+| 13.7 | announcements | Not Tested | — |
+| 13.8 | dialog focus | Not Tested | — |
+| 13.9 | touch targets | Not Tested | — |
+| 13.10 | reduced motion | Not Tested | — |
+| 13.11 | automated scan | Not Tested | — |
+| 13.12 | manual checks | Not Tested | — |
+
+## 14. Performance
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 14.1 | Initial load | Not Tested | — |
+| 14.2 | first experiment timing | Not Tested | — |
+| 14.3 | API requests | Not Tested | — |
+| 14.4 | polling cleanup | Not Tested | — |
+| 14.5 | repeated runs | Not Tested | — |
+| 14.6 | multiple projects/large histories | Not Tested | — |
+| 14.7 | console errors | Not Tested | — |
+| 14.8 | memory | Not Tested | — |
+| 14.9 | regression measurements | Not Tested | — |
+
+## 15. Security
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 15.1 | Input validation | Not Tested | — |
+| 15.2 | SSRF | Not Tested | — |
+| 15.3 | capsule parsing | Not Tested | — |
+| 15.4 | secrets | Not Tested | — |
+| 15.5 | authorization/isolation | Not Tested | — |
+| 15.6 | dependencies | Not Tested | — |
+| 15.7 | fault boundaries | Not Tested | — |
+| 15.8 | controlled targets | Not Tested | — |
+| 15.9 | limits | Not Tested | — |
+| 15.10 | safe onboarding | Not Tested | — |
+
+## 16. Preservation
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 16.1 | APIs | Not Tested | — |
+| 16.2 | PostgreSQL | Not Tested | — |
+| 16.3 | worker | Not Tested | — |
+| 16.4 | fault engine | Not Tested | — |
+| 16.5 | contract engine | Not Tested | — |
+| 16.6 | seeded defects | Not Tested | — |
+| 16.7 | corrected controls | Not Tested | — |
+| 16.8 | explorer | Not Tested | — |
+| 16.9 | deterministic replay | Not Tested | — |
+| 16.10 | capsule round trip | Not Tested | — |
+| 16.11 | deployment config | Not Tested | — |
+| 16.12 | tests | Not Tested | — |
+
+## 17. Browser journeys
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 17.1 | Clean first visit | Not Tested | — |
+| 17.2 | understand purpose | Not Tested | — |
+| 17.3 | guided experiment | Not Tested | — |
+| 17.4 | understand result | Not Tested | — |
+| 17.5 | corrected comparison | Not Tested | — |
+| 17.6 | custom project | Not Tested | — |
+| 17.7 | custom experiment | Not Tested | — |
+| 17.8 | contract association | Not Tested | — |
+| 17.9 | execute/inspect | Not Tested | — |
+| 17.10 | matrix | Not Tested | — |
+| 17.11 | export | Not Tested | — |
+| 17.12 | import | Not Tested | — |
+| 17.13 | replay | Not Tested | — |
+| 17.14 | invalid config recovery | Not Tested | — |
+| 17.15 | backend/worker recovery | Not Tested | — |
+| 17.16 | refresh recovery | Not Tested | — |
+| 17.17 | mobile | Not Tested | — |
+| 17.18 | keyboard | Not Tested | — |
+| 17.19 | themes | Not Tested | — |
+| 17.20 | history/isolation | Not Tested | — |
+
+## 18. CI
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 18.1 | Backend tests | Not Tested | — |
+| 18.2 | frontend tests | Not Tested | — |
+| 18.3 | defect regressions | Not Tested | — |
+| 18.4 | E2E | Not Tested | — |
+| 18.5 | accessibility regression | Not Tested | — |
+| 18.6 | production build | Not Tested | — |
+| 18.7 | Compose health | Not Tested | — |
+| 18.8 | migrations | Not Tested | — |
+| 18.9 | clean install | Not Tested | — |
+| 18.10 | lint/types | Not Tested | — |
+| 18.11 | Actions | Not Tested | — |
+| 18.12 | no weakened tests | Not Tested | — |
+
+## 19. Documentation
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 19.1 | Overview | Not Tested | — |
+| 19.2 | quick start | Not Tested | — |
+| 19.3 | first experiment | Not Tested | — |
+| 19.4 | scenarios/faults | Not Tested | — |
+| 19.5 | contracts | Not Tested | — |
+| 19.6 | interpretation | Not Tested | — |
+| 19.7 | replay/export | Not Tested | — |
+| 19.8 | troubleshooting | Not Tested | — |
+| 19.9 | architecture | Not Tested | — |
+| 19.10 | limitations | Not Tested | — |
+| 19.11 | evidence | Not Tested | — |
+| 19.12 | demo | Not Tested | — |
+| 19.13 | clean README | Not Tested | — |
+
+## 20. Competition
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 20.1 | Immediate value | Not Tested | — |
+| 20.2 | quick failure | Not Tested | — |
+| 20.3 | corrected comparison | Not Tested | — |
+| 20.4 | reproducible evidence | Not Tested | — |
+| 20.5 | reliable demo | Not Tested | — |
+| 20.6 | docs consistency | Not Tested | — |
+| 20.7 | professional repo | Not Tested | — |
+| 20.8 | runnable release | Not Tested | — |
+| 20.9 | safe live hosting | Not Tested | — |
+| 20.10 | authentic Codex evidence | Not Tested | — |
+| 20.11 | actual narrated subtitled recording | Not Tested | — |
+
+## 21. Workflow
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 21.1 | Inspect | Not Tested | — |
+| 21.2 | reproduce | Not Tested | — |
+| 21.3 | root cause | Not Tested | — |
+| 21.4 | smallest fix | Not Tested | — |
+| 21.5 | regression tests | Not Tested | — |
+| 21.6 | execute | Not Tested | — |
+| 21.7 | regression check | Not Tested | — |
+| 21.8 | verified commit | Not Tested | — |
+| 21.9 | checklist update | Not Tested | — |
+| 21.10 | conflict-safe integration | Not Tested | — |
+
+## 22. Final gates
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 22.1 | Ten original audit findings (exact wording pending retrieval) | Not Tested | — |
+| 22.2 | no critical/high defects | Not Tested | — |
+| 22.3 | all mandatory criteria verified | Not Tested | — |
+| 22.4 | limitations disclosed | Not Tested | — |
+
+## 23. Final report
+
+| ID | Criterion | Status | Evidence |
+|---|---|---|---|
+| 23.1 | Calculated percentage | Not Tested | — |
+| 23.2 | statuses | Not Tested | — |
+| 23.3 | before/after | Not Tested | — |
+| 23.4 | improvements | Not Tested | — |
+| 23.5 | resolved issues | Not Tested | — |
+| 23.6 | remaining severity/repro | Not Tested | — |
+| 23.7 | commands/results | Not Tested | — |
+| 23.8 | browser evidence | Not Tested | — |
+| 23.9 | responsive screenshots | Not Tested | — |
+| 23.10 | accessibility | Not Tested | — |
+| 23.11 | performance | Not Tested | — |
+| 23.12 | security | Not Tested | — |
+| 23.13 | commits/PRs | Not Tested | — |
+| 23.14 | CI | Not Tested | — |
+| 23.15 | release/deployment | Not Tested | — |
+| 23.16 | dependencies | Not Tested | — |
+| 23.17 | user actions | Not Tested | — |
+
