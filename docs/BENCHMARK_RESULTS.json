@@ -1,0 +1,94 @@
+{
+  "cases": [
+    {
+      "case": "missing_field",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "changed_type",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "malformed_json",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "http_error",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "timeout",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "reset",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "duplicate_payment",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "negative_inventory",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "orphan_payment",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "unreleased_reservation",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "lost_update",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "duplicate_webhook",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "out_of_order_event",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "wallet_double_debit",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    },
+    {
+      "case": "wallet_ledger_mismatch",
+      "control": "passed",
+      "detected": true,
+      "replayed": true
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+"""Real-browser checkout, fault evidence and capsule replay smoke test."""
+
+import os
+from tempfile import TemporaryDirectory
+from time import monotonic
+from uuid import uuid4
+
+from playwright.sync_api import expect, sync_playwright
+
+base = os.environ.get("CRASHLAB_WEB_URL", "http://127.0.0.1:4200")
+
+with TemporaryDirectory() as directory, sync_playwright() as playwright:
+    browser = playwright.chromium.launch(
+        executable_path=os.environ.get("CRASHLAB_CHROMIUM"),
+    )
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    page.goto(base)
+    expect(page.get_by_role("heading", name="Crash your software before the real world does.")).to_be_visible()
+
+    onboarding_started = monotonic()
+    page.get_by_label("New project name").fill(f"Checkout QA {uuid4().hex[:8]}")
+    page.get_by_role("button", name="Create project").click()
+    expect(page.get_by_role("heading", name="Dependency topology")).to_be_visible()
+
+    page.get_by_role("button", name="Contract Studio", exact=True).click()
+    page.get_by_label("Name", exact=True).fill("Order response compatibility")
+    page.get_by_label("Observation").select_option("compatible_responses")
+    page.get_by_label("Comparison").select_option("eq")
+    page.get_by_label("Expected value").fill("1")
+    page.get_by_role("button", name="Save contract").click()
+    expect(page.get_by_text("Contract saved.")).to_be_visible()
+
+    page.get_by_role("button", name="Experiment Studio", exact=True).click()
+    expect(page.get_by_role("heading", name="Create experiment")).to_be_visible()
+    name = page.locator('input[name="experimentName"]')
+    name.fill("Missing accepted field")
+    expect(page.get_by_role("button", name="Save experiment")).to_be_enabled()
+    page.get_by_label("Fault").select_option("missing_field")
+    page.get_by_role("button", name="Save experiment").click()
+    expect(page.get_by_text("Experiment saved.")).to_be_visible()
+
+    page.get_by_role("button", name="Queue run").click()
+    expect(page.get_by_text("missing_field observed 1 times")).to_be_visible(timeout=20000)
+    expect(page.locator(".assertion .badge")).to_have_text("failed")
+    print(f"Warm-stack first evidence in {monotonic() - onboarding_started:.2f} seconds")
+    with page.expect_download() as download_info:
+        page.get_by_role("button", name="Export capsule").click()
+    capsule = directory + "/checkout.json"
+    download_info.value.save_as(capsule)
+    page.locator("input[type=file]").set_input_files(capsule)
+    expect(page.get_by_text("Capsule imported.", exact=False)).to_be_visible()
+    page.get_by_role("button", name="Queue run").click()
+    expect(page.get_by_text("missing_field observed 1 times")).to_be_visible(timeout=20000)
+    expect(page.locator(".assertion .badge")).to_have_text("failed")
+    expect(page.locator(".run-row")).to_have_count(2)
+
+    page.get_by_role("button", name="Experiment Studio", exact=True).click()
+    page.get_by_role("heading", name="Business scenarios").wait_for()
+    page.get_by_label("Business scenario").select_option("wallet_double_debit")
+    page.get_by_label("Implementation").select_option(label="Seeded defect")
+    page.get_by_role("button", name="Run business scenario").click()
+    expect(page.locator(".run-row.current")).to_contain_text("Wallet double debit", timeout=20000)
+    expect(page.locator(".assertion .badge")).to_have_text("failed", timeout=20000)
+
+    page.get_by_role("button", name="Failure Explorer", exact=True).click()
+    page.get_by_role("button", name="Preview matrix").click()
+    expect(page.get_by_text("Checkout · 4 concurrent · missing_field")).to_be_visible()
+    page.get_by_role("button", name="Queue exploration").click()
+    expect(page.get_by_text("4 exploration runs queued.")).to_be_visible()
+
+    page.get_by_role("button", name="Light mode").click()
+    expect(page.locator(".workspace")).to_have_class("workspace light")
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.locator("body").evaluate("(body) => body.scrollWidth <= window.innerWidth")
+    browser.close()
+
+print("Browser smoke test passed")

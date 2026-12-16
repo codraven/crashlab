@@ -1,0 +1,263 @@
+<div class="workspace" [class.light]="!dark()">
+  <aside class="sidebar">
+    <div class="brand"><span class="mark" aria-hidden="true">⌁</span> CrashLab</div>
+    <nav aria-label="Workspace">
+      @for (page of pages; track page) {
+        <button class="nav-item" [class.active]="view() === page" [attr.aria-current]="view() === page ? 'page' : null" (click)="open(page)">
+          <span aria-hidden="true">{{ { Overview: '◉', 'Experiment Studio': '⚗', 'Contract Studio': '✓', 'Failure Explorer': '⊞', 'Run History': '◷' }[page] }}</span>
+          {{ page }}
+        </button>
+      }
+    </nav>
+    <section class="sidebar-footer">
+      <span class="signal" aria-hidden="true"></span> Isolated test fixtures
+    </section>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <label class="project-select">
+        Project
+        <select aria-label="Project" [ngModel]="projectId()" (ngModelChange)="switchProject($event)" [disabled]="busy() || !projects().length">
+          @if (!projects().length) { <option value="">No projects</option> }
+          @for (project of projects(); track project.id) { <option [value]="project.id">{{ project.name }}</option> }
+        </select>
+      </label>
+      <button mat-stroked-button type="button" (click)="toggleTheme()">{{ dark() ? 'Light mode' : 'Dark mode' }}</button>
+    </header>
+    <main>
+      @if (error()) { <div class="callout error" role="alert">{{ error() }}</div> }
+      @if (notice()) { <div class="callout" role="status">{{ notice() }}</div> }
+      @if (busy()) { <div class="activity" role="status">Working…</div> }
+      @if (view() === 'Overview' || !project()) {
+        <div class="hero">
+          <div>
+            <p class="eyebrow">RESILIENCE WORKSPACE</p>
+            <h1>Crash your software<br>before the real world does.</h1>
+            <p>Run controlled failures and check what happened to the business state.</p>
+          </div>
+          @if (project()) { <button mat-flat-button (click)="open('Experiment Studio')">Open experiment studio</button> }
+        </div>
+        <div class="grid">
+          <section class="panel">
+            <h2>{{ project()?.name ?? 'Create a project' }}</h2>
+            <p>Projects group experiment definitions, business contracts, and run history.</p>
+            <form class="inline" (ngSubmit)="createProject()">
+              <label>New project name <input name="projectName" [(ngModel)]="projectName" maxlength="100" required></label>
+              <button mat-stroked-button [disabled]="busy() || !projectName.trim()">Create project</button>
+            </form>
+          </section>
+          @if (project()) {
+            <section class="panel">
+              <h2>Dependency topology</h2>
+              <div class="topology"><span>Worker</span><i aria-hidden="true"></i><span>Loopback fixture</span><i aria-hidden="true"></i><span>Checkout / wallet</span></div>
+            </section>
+          }
+        </div>
+        @if (project()) {
+          <div class="metrics">
+            <button class="panel metric" (click)="open('Experiment Studio')"><strong>{{ experiments().length }}</strong> Experiments</button>
+            <button class="panel metric" (click)="open('Contract Studio')"><strong>{{ contracts().length }}</strong> Contracts</button>
+            <button class="panel metric" (click)="open('Run History')"><strong>{{ runs().length }}</strong> Recorded runs</button>
+          </div>
+        }
+      } @else if (view() === 'Experiment Studio') {
+        <h1>Experiment Studio</h1>
+        <p class="intro">Configure a checkout workload, apply a controlled fault, and evaluate a business contract.</p>
+        <div class="grid">
+          <section class="panel">
+            <h2>Create experiment</h2>
+            <form (ngSubmit)="saveExperiment()">
+              <label>Name <input name="experimentName" [(ngModel)]="experimentName" required maxlength="100"></label>
+              <div class="form-row">
+                <label>Seed <input type="number" min="0" max="4294967295" name="seed" [(ngModel)]="seed" required></label>
+                <label>Concurrent requests <input type="number" min="1" max="20" name="concurrency" [(ngModel)]="concurrency" required></label>
+              </div>
+              <label>Fault
+                <select name="fault" [ngModel]="fault" (ngModelChange)="changeFault($event)">
+                  <option value="">None (control run)</option><option value="missing_field">Missing field</option>
+                  <option value="changed_type">Changed field type</option><option value="malformed_json">Malformed JSON</option>
+                  <option value="http_error">HTTP 503</option><option value="latency">Latency</option>
+                  <option value="timeout">Timeout</option><option value="reset">TCP reset</option>
+                </select>
+              </label>
+              @if (fault === 'latency' || fault === 'timeout') {
+                <label>Duration in milliseconds <input type="number" name="duration" [min]="fault === 'timeout' ? 750 : 1" [max]="fault === 'timeout' ? 5000 : 499" [(ngModel)]="duration" required></label>
+              }
+              <button mat-flat-button [disabled]="busy() || !experimentName.trim()">Save experiment</button>
+            </form>
+          </section>
+          <section class="panel">
+            <h2>Queue a run</h2>
+            @if (!experiments().length || !contracts().length) {
+              <p>Save an experiment and a business contract to run a check.</p>
+              <button mat-stroked-button (click)="open('Contract Studio')">Open contract studio</button>
+            } @else {
+              <form (ngSubmit)="queue()">
+                <label>Experiment <select name="experimentId" [(ngModel)]="experimentId">
+                  @for (item of experiments(); track item.id) { <option [value]="item.id">{{ item.document.name }}</option> }
+                </select></label>
+                <label>Contract <select name="contractId" [(ngModel)]="contractId">
+                  @for (item of contracts(); track item.id) { <option [value]="item.id">{{ item.document.name }}</option> }
+                </select></label>
+                <button mat-flat-button [disabled]="busy() || !experimentId || !contractId">Queue run</button>
+              </form>
+            }
+          </section>
+        </div>
+        <section class="panel business-scenarios">
+          <h2>Business scenarios</h2>
+          <p>Run a predefined workload and verify the checkout or wallet invariant against either implementation.</p>
+          <form (ngSubmit)="queueBusiness()">
+            <div class="form-row">
+              <label>Business scenario <select name="businessScenario" [(ngModel)]="businessScenario">
+                @for (scenario of businessScenarios(); track scenario.scenario) {
+                  <option [value]="scenario.scenario">{{ formatScenario(scenario.scenario) }} · {{ scenario.fixture }}</option>
+                }
+              </select></label>
+              <label>Implementation <select name="seededDefect" [(ngModel)]="seededDefect">
+                <option [ngValue]="false">Corrected control</option>
+                <option [ngValue]="true">Seeded defect</option>
+              </select></label>
+            </div>
+            @for (scenario of businessScenarios(); track scenario.scenario) {
+              @if (scenario.scenario === businessScenario) {
+                <p>Assertion <code>{{ scenario.observation }} {{ scenario.operator === 'eq' ? '=' : '≥' }} {{ scenario.expected }}</code></p>
+              }
+            }
+            <button mat-flat-button [disabled]="busy() || !businessScenario">Run business scenario</button>
+          </form>
+        </section>
+        @if (assistantEnabled()) {
+          <section class="panel business-scenarios">
+            <h2>Local AI Assistant</h2>
+            <form (ngSubmit)="propose()">
+              <label>Experiment objective <input name="objective" [(ngModel)]="objective" maxlength="1000" required></label>
+              <button mat-stroked-button [disabled]="busy() || !objective.trim()">Generate proposal</button>
+            </form>
+            @if (proposal(); as suggestion) {
+              <pre>{{ suggestion | json }}</pre>
+              <button mat-flat-button [disabled]="busy()" (click)="saveProposal()">Approve and save definitions</button>
+            }
+          </section>
+        }
+      } @else if (view() === 'Contract Studio') {
+        <h1>Contract Studio</h1>
+        <p class="intro">Set an assertion against state observed from the isolated checkout service.</p>
+        <div class="grid">
+          <section class="panel">
+            <h2>Create contract</h2>
+            <form (ngSubmit)="saveContract()">
+              <label>Name <input name="contractName" [(ngModel)]="contractName" required maxlength="100"></label>
+              @for (rule of rules; track rule; let index = $index) {
+                <div class="rule-fields">
+              <label>Observation <select [name]="'observation' + index" [(ngModel)]="rule.observation">
+                <option value="stock">Inventory remaining</option><option value="orders">Order count</option>
+                <option value="inventory_accounted">Inventory accounted for</option>
+                <option value="compatible_responses">Compatible responses</option>
+                <option value="payments">Payments</option><option value="orphan_payments">Orphan payments</option>
+                <option value="reservations">Open reservations</option><option value="webhook_processed">Processed webhooks</option>
+                <option value="webhook_sequence">Webhook sequence</option><option value="wallet_total">Wallet total</option>
+                <option value="ledger_drift">Ledger drift</option>
+              </select></label>
+              <div class="form-row">
+                <label>Comparison <select [name]="'operator' + index" [(ngModel)]="rule.operator">
+                  <option value="ge">At least</option><option value="le">At most</option><option value="eq">Equals</option>
+                  <option value="ne">Does not equal</option><option value="gt">Greater than</option><option value="lt">Less than</option>
+                </select></label>
+                <label>Expected value <input type="number" [name]="'expected' + index" [(ngModel)]="rule.expected" required></label>
+              </div>
+                  @if (rules.length > 1) { <button mat-stroked-button type="button" (click)="removeRule(index)">Remove assertion</button> }
+                </div>
+              }
+              <button mat-stroked-button type="button" [disabled]="rules.length === 32" (click)="addRule()">Add assertion</button>
+              <button mat-flat-button [disabled]="busy() || !contractName.trim()">Save contract</button>
+            </form>
+          </section>
+          <section class="panel">
+            <h2>Saved contracts</h2>
+            @for (item of contracts(); track item.id) { <p class="list-item">{{ item.document.name }}</p> }
+            @empty { <p>No contracts saved yet.</p> }
+          </section>
+        </div>
+      } @else if (view() === 'Failure Explorer') {
+        <h1>Failure Explorer</h1>
+        <p class="intro">Explore combinations of checkout concurrency and fault conditions with one contract.</p>
+        <div class="grid">
+          <section class="panel">
+            <h2>Scenario matrix</h2>
+            <form (ngSubmit)="explore(false)">
+              <label>Concurrency levels, separated by commas <input name="levels" [(ngModel)]="matrixLevels" required></label>
+              <div class="form-row">
+                <label>Seed <input type="number" name="matrixSeed" [(ngModel)]="matrixSeed" min="0" max="4294967295" required></label>
+                <label>Scenario limit <input type="number" name="matrixLimit" [(ngModel)]="matrixLimit" min="1" max="24" required></label>
+              </div>
+              <fieldset>
+                <legend>Fault conditions</legend>
+                @for (mode of matrixModes; track mode[0]) {
+                  <label><input #modeSwitch type="checkbox" [checked]="selectedModes().includes(mode[0])" (change)="toggleMode(mode[0], modeSwitch.checked)"> {{ mode[1] }}</label>
+                }
+              </fieldset>
+              <button mat-flat-button [disabled]="busy() || !selectedModes().length">Preview matrix</button>
+            </form>
+          </section>
+          <section class="panel">
+            <h2>Scenarios</h2>
+            @for (scenario of matrixPreview(); track scenario.name) { <p class="list-item">{{ scenario.name }}</p> }
+            @empty { <p>Preview the matrix to see the planned scenarios.</p> }
+            @if (contracts().length) {
+              <form (ngSubmit)="explore(true)">
+                <label>Contract <select name="matrixContract" [(ngModel)]="contractId">
+                  @for (item of contracts(); track item.id) { <option [value]="item.id">{{ item.document.name }}</option> }
+                </select></label>
+                <button mat-stroked-button [disabled]="busy() || !selectedModes().length || !contractId">Queue exploration</button>
+              </form>
+            } @else { <p>Save a contract to queue an exploration.</p> }
+          </section>
+        </div>
+      } @else {
+        <div class="view-heading">
+          <div><h1>Run History</h1><p class="intro">Inspect execution evidence and replay portable checkout capsules.</p></div>
+          <button mat-stroked-button [disabled]="busy()" (click)="fileInput.click()">Import capsule</button>
+          <input hidden #fileInput type="file" accept=".json,application/json" (change)="importCapsule($event)">
+        </div>
+        <div class="grid history">
+          <section class="panel">
+            <h2>Runs</h2>
+            @for (run of runs(); track run.id) {
+              <button class="run-row" [class.current]="run.id === selected()?.id" [disabled]="busy()" (click)="showRun(run.id)">
+                <span>{{ experimentLabel(run.experiment_id) }}<small>{{ run.created_at | date:'MMM d, HH:mm:ss' }}</small></span>
+                <span class="badge" [attr.data-status]="run.verdict || run.status">{{ run.verdict || run.status }}</span>
+              </button>
+            } @empty { <p>No runs yet. Queue an experiment to begin.</p> }
+          </section>
+          <section class="panel">
+            <h2>Execution timeline</h2>
+            @if (selected(); as run) {
+              @if (disconnected()) { <p class="callout error" role="status">Live updates disconnected. Reconnecting…</p> }
+              <ol class="timeline">
+                <li>Queued <time>{{ run.created_at | date:'HH:mm:ss.SSS' }}</time></li>
+                @if (run.started_at) { <li>Started <time>{{ run.started_at | date:'HH:mm:ss.SSS' }}</time></li> }
+                @if (run.finished_at) { <li>{{ run.status }} <time>{{ run.finished_at | date:'HH:mm:ss.SSS' }}</time></li> }
+              </ol>
+              @if (evidence(); as details) {
+                <h3>Evidence</h3>
+                <p>{{ details.response_count }} requests · {{ details.response_timeouts }} timeouts · {{ details.connection_errors }} connection errors</p>
+                @if (details.fault_type) { <p>{{ details.fault_type }} observed {{ details.fault_hits }} times</p> }
+                @if (details.fixture_reachable_after_fault) { <p>Fixture responded after the fault workload.</p> }
+                @if (details.cleanup_failed) { <p class="callout error">TCP cleanup could not be verified. The next TCP run must reconcile the proxy first.</p> }
+                @for (item of details.assertions; track item.rule_index) {
+                  <div class="assertion"><span>Assertion {{ item.rule_index + 1 }} · {{ item.result.reason }} @if (item.observed_value !== null) { · observed {{ item.observed_value }} }</span><span class="badge" [attr.data-status]="item.result.verdict">{{ item.result.verdict }}</span></div>
+                }
+              } @else if (run.verdict === 'inconclusive') { <p>Execution ended before the contract could be verified.</p> }
+              @if (isActive(run)) {
+                <button mat-stroked-button [disabled]="busy() || run.cancel_requested" (click)="cancel()">{{ run.cancel_requested ? 'Cancellation requested' : 'Cancel run' }}</button>
+              } @else if (run.status === 'completed' && evidence()) {
+                <button mat-stroked-button [disabled]="busy()" (click)="downloadCapsule()">Export capsule</button>
+              }
+            } @else { <p>Select a run to inspect its timeline and assertions.</p> }
+          </section>
+        </div>
+      }
+    </main>
+  </div>
+</div>
