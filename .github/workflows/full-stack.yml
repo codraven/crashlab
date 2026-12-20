@@ -15,7 +15,7 @@ jobs:
       - run: pip install playwright==1.62.0
       - run: python -m playwright install --with-deps chromium
       - run: docker compose up --build -d
-      - run: curl --retry 20 --retry-connrefused --retry-delay 2 --fail http://127.0.0.1:4200/api/v1/health
+      - run: curl --retry 20 --retry-all-errors --retry-delay 2 --connect-timeout 2 --max-time 5 --retry-max-time 90 --fail http://127.0.0.1:4200/api/v1/health
       - run: python frontend/tests/smoke.py
       - uses: astral-sh/setup-uv@v6
       - name: Run checkout and wallet regression benchmark
@@ -27,5 +27,8 @@ jobs:
           name: crashlab-benchmark
           path: backend/benchmark.json
           if-no-files-found: ignore
+      - name: Collect container diagnostics on failure
+        if: failure()
+        run: docker compose ps -a && docker compose logs --no-color --tail=100
       - if: always()
         run: docker compose down -v

@@ -70,8 +70,10 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
 
     page.get_by_role("button", name="Light mode").click()
     expect(page.locator(".workspace")).to_have_class("workspace light")
-    page.set_viewport_size({"width": 390, "height": 844})
-    assert page.locator("body").evaluate("(body) => body.scrollWidth <= window.innerWidth")
+    for width in (320, 375, 390, 768, 1024, 1440, 1920):
+        page.set_viewport_size({"width": width, "height": 844})
+        assert page.locator("body").evaluate("(body) => body.scrollWidth <= window.innerWidth"), f"Horizontal overflow at {width}px"
+        print(f"Failure Explorer light theme: no body overflow at {width}px")
     browser.close()
 
 print("Browser smoke test passed")
