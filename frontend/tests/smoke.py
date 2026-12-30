@@ -20,10 +20,21 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
     expect(page.get_by_role("heading", name="Crash your software before the real world does.")).to_be_visible()
 
     onboarding_started = first_visit_started
-    page.get_by_label("New project name").fill(f"Checkout QA {uuid4().hex[:8]}")
-    page.get_by_role("button", name="Create project").click()
-    expect(page.get_by_role("heading", name="Dependency topology")).to_be_visible()
-
+    page.get_by_role("button", name="Run a guided first experiment").click()
+    expect(page.get_by_role("heading", name="Run History")).to_be_visible()
+    expect(page.get_by_text("missing_field observed 1 times")).to_be_visible(timeout=20000)
+    expect(page.locator(".assertion .badge")).to_have_text("failed")
+    first_evidence_seconds = monotonic() - onboarding_started
+    first_evidence_budget_seconds = 60
+    print(
+        f"Guided first-visit evidence elapsed_seconds={first_evidence_seconds:.2f} "
+        f"budget_seconds={first_evidence_budget_seconds}"
+    )
+    assert first_evidence_seconds <= first_evidence_budget_seconds, (
+        f"Guided first experiment exceeded the {first_evidence_budget_seconds}s budget: "
+        f"{first_evidence_seconds:.2f}s"
+    )
+    with page.expect_download() as download_info:
     page.get_by_role("button", name="Contract Studio", exact=True).click()
     page.get_by_label("Name", exact=True).fill("Order response compatibility")
     page.get_by_label("Observation").select_option("compatible_responses")
