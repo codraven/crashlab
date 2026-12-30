@@ -345,3 +345,11 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 | 23.16 | dependencies | Not Tested | — |
 | 23.17 | user actions | Not Tested | — |
 
+
+## Run log — 2026-12-31
+
+- Current target branch inspected: `develop` at `e65173e58c2b555836eeac9e1bd0e70307f8be8e`. The later `6069e393c31def1e82ee50bdef811f42197469a7` is on the separate `main` line; compare reports develop/main as diverged (3 commits each), so main CI is not evidence for develop.
+- Existing develop browser smoke prints a warm-stack first-evidence duration but does not assert the 60-second ceiling. The readiness branch adds a hard assertion and explicit elapsed/budget output. Criterion 2.7 remains **Not Tested** until the PR workflow runs; the existing multi-step journey is not proof of guided onboarding.
+- Recovered audit-finding identifiers and concise summaries (not represented as verbatim original wording): UX-01 no guided first experiment; UX-02 unexplained technical terminology; UX-03 no prominent business-impact summary; UX-04 generic validation errors; UX-05 navigation before project creation; UX-06 saved contracts difficult to review; UX-07 replay requires unnecessary navigation; UX-08 scenario comparison not prominent; UX-09 Failure Explorer preview can become outdated; UX-10 navigation not URL-based. Exact original descriptions still require retrieval from the original audit artifact.
+- CI baseline on the separate main commit: full-stack browser smoke run 50652679385 and backend run 50652679412 both succeeded on 2026-12-20. This is historical main-branch evidence, not develop verification. Develop head CI was not returned by the commit-run lookup in this run.
+- No acceptance status changed to Pass. Historical, static, automated, and independent-human evidence remain distinct; no screenshots or independent human test were produced in this run.
