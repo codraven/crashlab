@@ -353,3 +353,14 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 - Recovered audit-finding identifiers and concise summaries (not represented as verbatim original wording): UX-01 no guided first experiment; UX-02 unexplained technical terminology; UX-03 no prominent business-impact summary; UX-04 generic validation errors; UX-05 navigation before project creation; UX-06 saved contracts difficult to review; UX-07 replay requires unnecessary navigation; UX-08 scenario comparison not prominent; UX-09 Failure Explorer preview can become outdated; UX-10 navigation not URL-based. Exact original descriptions still require retrieval from the original audit artifact.
 - CI baseline on the separate main commit: full-stack browser smoke run 50652679385 and backend run 50652679412 both succeeded on 2026-12-20. This is historical main-branch evidence, not develop verification. Develop head CI was not returned by the commit-run lookup in this run.
 - No acceptance status changed to Pass. Historical, static, automated, and independent-human evidence remain distinct; no screenshots or independent human test were produced in this run.
+
+
+## Run log — 2026-12-31 04:08 IST
+
+- Re-inspected authenticated GitHub state. PR #5 remains open, base `develop`, head `readiness/enforce-first-evidence-budget-develop`; repository-scoped search returned no other open PRs.
+- Confirmed the PR head smoke test measures from project creation through project, contract, experiment and first failed-run evidence, prints elapsed/budget, and asserts elapsed <= 60 seconds. This is a warm-stack multi-step journey, not a guided first-use onboarding flow. Criteria 2.7 and 17.3 remain **Not Tested**.
+- Current PR CI: browser run 52835825485 job 163556785849 = queued; backend run 52835825521 job 163556786260 = queued. No completed test results or logs exist. Neither is a pass.
+- Fetched `README.md` from `develop`: local start requires Docker Compose; the documented first experiment is a multi-step manual sequence through Experiment Studio and Run History. No fresh application runtime was available; no reproduction, screenshot, timing or actual user journey was recorded.
+- Queried repository issues for audit/usability/UX terms; no matching issues were returned. Exact original wording for UX-01..UX-10 remains unrecovered. Prior summaries remain explicitly non-verbatim.
+- Public web search did not surface the target repository (results were unrelated CrashLab projects); authenticated GitHub connector access did work. No public web result was used as repository evidence.
+- No criterion status changed to Pass and no production source changes were made. This run records fresh repository/CI evidence only. Historical main-branch CI remains separate from develop/PR evidence.
