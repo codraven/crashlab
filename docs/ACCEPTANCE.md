@@ -17,12 +17,12 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 | ID | Criterion | Status | Evidence |
 |---|---|---|---|
 | 2.1 | Purpose | Not Tested | — |
-| 2.2 | guided action | Not Tested | — |
+| 2.2 | guided action | Not Tested | Added Overview CTA and startGuidedExperiment() to create/reuse the sample contract and experiment, queue a controlled missing-field run, and open Run History; browser CI pending. |
 | 2.3 | automatic setup | Not Tested | — |
 | 2.4 | actual progress | Not Tested | — |
 | 2.5 | direct evidence | Not Tested | — |
 | 2.6 | advanced bypass | Not Tested | — |
-| 2.7 | first experiment <=60s | Not Tested | — |
+| 2.7 | first experiment <=60s | Not Tested | Playwright now starts timing before first page.goto, clicks the guided CTA, waits for first failure evidence, and asserts <=60s; CI pending, no measured result yet. |
 
 ## 3. Navigation
 
@@ -229,7 +229,7 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 |---|---|---|---|
 | 17.1 | Clean first visit | Not Tested | — |
 | 17.2 | understand purpose | Not Tested | — |
-| 17.3 | guided experiment | Not Tested | — |
+| 17.3 | guided experiment | Not Tested | Playwright journey invokes guided CTA and checks Run History plus failed assertion evidence; CI pending, not yet executed. |
 | 17.4 | understand result | Not Tested | — |
 | 17.5 | corrected comparison | Not Tested | — |
 | 17.6 | custom project | Not Tested | — |
@@ -307,8 +307,8 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 | 21.2 | reproduce | Not Tested | — |
 | 21.3 | root cause | Not Tested | — |
 | 21.4 | smallest fix | Not Tested | — |
-| 21.5 | regression tests | Not Tested | — |
-| 21.6 | execute | Not Tested | — |
+| 21.5 | regression tests | Not Tested | Guided-flow Playwright smoke added; execution pending GitHub Actions. |
+| 21.6 | execute | Not Tested | No local runtime; CI runs triggered for commit 3abc7ed5c1dd2cc8581f31406a04109721e0f859 and are queued. |
 | 21.7 | regression check | Not Tested | — |
 | 21.8 | verified commit | Not Tested | — |
 | 21.9 | checklist update | Not Tested | — |
@@ -377,3 +377,14 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 - Responsive smoke code visits 320/375/390/768/1024/1440/1920px and checks only document body horizontal overflow in the Failure Explorer light theme; this does not establish full responsive acceptance, component clipping, both themes, screenshots, or the rest of the app. Sections 12 and 17 remain **Not Tested**.
 - Exact 23-section source specification and verbatim original UX-01..UX-10 audit statements were not recovered from prior context, repository issues, or code search. The ten available summaries remain explicitly non-verbatim; no wording has been invented.
 - No checklist criterion was marked Pass. No production application code, backend, database, worker, fault engine, deployment, repository visibility, competition submission, hosting, runnable release, Codex evidence, or narrated/subtitled recording was changed or claimed complete. ShopLedger remains separate.
+
+
+## Run log — 2026-12-31 guided-onboarding implementation
+
+- Added a clean-first-use CTA on Overview: “Run a guided first experiment”. The new flow creates a project only when none is selected, reuses its named starter contract/experiment when present, creates missing definitions, queues a controlled checkout missing-field scenario, and opens Run History. Progress is announced through the existing status region. This is a real product change, not a timing-only assertion.
+- Added Playwright coverage for the guided CTA, Run History, the observed missing-field evidence and failed contract assertion. The 60-second stopwatch begins before the first browser navigation/render and ends when the first evidence is visible; it asserts the 60-second ceiling. The test still runs on the already-started Compose stack, so it is not a fresh-machine cold-start measurement.
+- Source changes on existing PR #5 branch: frontend/src/app/app.ts, frontend/src/app/app.html, frontend/tests/smoke.py; commits 1124dd7b6497445d480dfcc9d5821860359d8938, 67e5e7f4383abb0ebf4d1abd6ac52d79ef3a0d2b, 3abc7ed5c1dd2cc8581f31406a04109721e0f859. Earlier timing-boundary fix: dcceec74ad4eb0338b23fdb395e8468a4512717e. The current PR branch source files were re-fetched and confirmed to contain the changes.
+- GitHub Actions for source commit 3abc7ed5c1dd2cc8581f31406a04109721e0f859: push browser run 52864106550, push backend run 52864106476, PR browser run 52864114930, PR backend run 52864115051. All were queued when queried; no test outcome or logs available. This implementation is not yet verified.
+- Criteria 2.2, 2.7, 17.3, 21.5 and 21.6 remain **Not Tested** until the new workflow succeeds and its actual timing/logs are inspected. A successful run would verify only this guided journey, not all 20 journeys or complete product readiness.
+- No original UX finding is marked resolved: the exact ten original statements are still unavailable. UX summaries remain non-verbatim.
+- No backend, PostgreSQL schema, worker, fault engine, deployment, repository visibility, competition form, hosting, runnable release, authentic Codex evidence or narrated/subtitled recording was changed. No independent human test or screenshot was captured.
