@@ -308,7 +308,7 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 | 21.3 | root cause | Not Tested | — |
 | 21.4 | smallest fix | Not Tested | — |
 | 21.5 | regression tests | Not Tested | Guided-flow Playwright smoke added; execution pending GitHub Actions. |
-| 21.6 | execute | Not Tested | No local runtime; CI runs triggered for commit 3abc7ed5c1dd2cc8581f31406a04109721e0f859 and are queued. |
+| 21.6 | execute | Not Tested | No local runtime; latest source commit c0c8005345ad0da38f5c5a4add774c0d28b6c929 has browser runs 52864321063/52864328659 and backend runs 52864321092/52864328673 queued. |
 | 21.7 | regression check | Not Tested | — |
 | 21.8 | verified commit | Not Tested | — |
 | 21.9 | checklist update | Not Tested | — |
@@ -388,3 +388,10 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 - Criteria 2.2, 2.7, 17.3, 21.5 and 21.6 remain **Not Tested** until the new workflow succeeds and its actual timing/logs are inspected. A successful run would verify only this guided journey, not all 20 journeys or complete product readiness.
 - No original UX finding is marked resolved: the exact ten original statements are still unavailable. UX summaries remain non-verbatim.
 - No backend, PostgreSQL schema, worker, fault engine, deployment, repository visibility, competition form, hosting, runnable release, authentic Codex evidence or narrated/subtitled recording was changed. No independent human test or screenshot was captured.
+
+
+## Run log — 2026-12-31 guided-flow test correction
+
+- Inspected the full PR diff after the guided-flow test edit and caught a dangling download context-manager line that would have caused a Python indentation error. Removed it before treating the test as ready. Re-fetched the complete smoke file and verified the guided journey, one first-evidence budget assertion, then the separate manual contract/experiment, capsule export/import/replay, wallet seeded-defect and responsive smoke steps are syntactically laid out in the file. This is static source inspection, not execution.
+- Latest source commit: c0c8005345ad0da38f5c5a4add774c0d28b6c929. PR #5 head verified to match this commit, base remains develop, PR open and mergeable. Fresh GitHub Actions for the latest source: push browser 52864321063, push backend 52864321092, PR browser 52864328659, PR backend 52864328673; all queued when inspected. No pass or measured duration claimed.
+- The earlier CI attempts for 3abc7ed5c1dd2cc8581f31406a04109721e0f859 and 905e30113fe0b3be1bd80a1240eb0ea35f2f4c87 are superseded by the latest commit's workflows. Keep criteria 2.2, 2.7, 17.3, 21.5 and 21.6 Not Tested pending a completed browser workflow and log review.
