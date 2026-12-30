@@ -14,10 +14,12 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
         executable_path=os.environ.get("CRASHLAB_CHROMIUM"),
     )
     page = browser.new_page(viewport={"width": 1280, "height": 800})
+    # Include the first navigation and initial render in the first-evidence budget.
+    first_visit_started = monotonic()
     page.goto(base)
     expect(page.get_by_role("heading", name="Crash your software before the real world does.")).to_be_visible()
 
-    onboarding_started = monotonic()
+    onboarding_started = first_visit_started
     page.get_by_label("New project name").fill(f"Checkout QA {uuid4().hex[:8]}")
     page.get_by_role("button", name="Create project").click()
     expect(page.get_by_role("heading", name="Dependency topology")).to_be_visible()
@@ -45,7 +47,7 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
     first_evidence_seconds = monotonic() - onboarding_started
     first_evidence_budget_seconds = 60
     print(
-        f"First evidence elapsed_seconds={first_evidence_seconds:.2f} "
+        f"First-visit first evidence elapsed_seconds={first_evidence_seconds:.2f} "
         f"budget_seconds={first_evidence_budget_seconds}"
     )
     assert first_evidence_seconds <= first_evidence_budget_seconds, (
