@@ -42,7 +42,16 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
     page.get_by_role("button", name="Queue run").click()
     expect(page.get_by_text("missing_field observed 1 times")).to_be_visible(timeout=20000)
     expect(page.locator(".assertion .badge")).to_have_text("failed")
-    print(f"Warm-stack first evidence in {monotonic() - onboarding_started:.2f} seconds")
+    first_evidence_seconds = monotonic() - onboarding_started
+    first_evidence_budget_seconds = 60
+    print(
+        f"First evidence elapsed_seconds={first_evidence_seconds:.2f} "
+        f"budget_seconds={first_evidence_budget_seconds}"
+    )
+    assert first_evidence_seconds <= first_evidence_budget_seconds, (
+        f"First evidence exceeded the {first_evidence_budget_seconds}s onboarding "
+        f"budget: {first_evidence_seconds:.2f}s"
+    )
     with page.expect_download() as download_info:
         page.get_by_role("button", name="Export capsule").click()
     capsule = directory + "/checkout.json"
