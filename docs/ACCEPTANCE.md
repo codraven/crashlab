@@ -364,3 +364,16 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 - Queried repository issues for audit/usability/UX terms; no matching issues were returned. Exact original wording for UX-01..UX-10 remains unrecovered. Prior summaries remain explicitly non-verbatim.
 - Public web search did not surface the target repository (results were unrelated CrashLab projects); authenticated GitHub connector access did work. No public web result was used as repository evidence.
 - No criterion status changed to Pass and no production source changes were made. This run records fresh repository/CI evidence only. Historical main-branch CI remains separate from develop/PR evidence.
+
+
+## Run log — 2026-12-31 05:08 IST
+
+- Fresh authenticated inspection: `develop` still exposes the 23-section evidence-gated ledger and README manual setup flow. `main` remains a separate line; its 2026-12-20 green workflows are not substituted for develop/PR evidence.
+- PR #5 is the only open repository PR found; base `develop`, head `readiness/enforce-first-evidence-budget-develop`. Its changed paths are `docs/ACCEPTANCE.md` and `frontend/tests/smoke.py`. No merge was performed.
+- PR-head browser run 52835825485 and backend run 52835825521 remained queued on inspection. Newer develop push runs 52855038919 (browser) and 52855038940 (backend) also remained queued; their jobs were respectively 163622012584 and 163622013024. No test result, log, screenshot or CI pass was available at this inspection.
+- Reproduced a test-measurement defect by static inspection: the 60-second stopwatch started only after `page.goto` and the initial heading became visible, excluding first navigation/render from the measured first-visit journey. Updated the existing PR branch so the timer starts immediately before `page.goto`; elapsed output now explicitly says “First-visit first evidence”. This tightens the test gate but does not create guided onboarding.
+- Change committed on the existing conflict-scoped PR branch: `dcceec74ad4eb0338b23fdb395e8468a4512717e`. Regression test is the full-stack Playwright smoke itself; fresh CI must execute it before the change is verified. No local Playwright runtime was available in this session.
+- `2.7` first experiment <=60s, `2.2` guided action, and `17.3` guided experiment remain **Not Tested**. The current journey still manually creates a project, contract, experiment, and run. Timing a manual journey is not evidence of a guided flow.
+- Responsive smoke code visits 320/375/390/768/1024/1440/1920px and checks only document body horizontal overflow in the Failure Explorer light theme; this does not establish full responsive acceptance, component clipping, both themes, screenshots, or the rest of the app. Sections 12 and 17 remain **Not Tested**.
+- Exact 23-section source specification and verbatim original UX-01..UX-10 audit statements were not recovered from prior context, repository issues, or code search. The ten available summaries remain explicitly non-verbatim; no wording has been invented.
+- No checklist criterion was marked Pass. No production application code, backend, database, worker, fault engine, deployment, repository visibility, competition submission, hosting, runnable release, Codex evidence, or narrated/subtitled recording was changed or claimed complete. ShopLedger remains separate.
