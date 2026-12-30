@@ -34,7 +34,6 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
         f"Guided first experiment exceeded the {first_evidence_budget_seconds}s budget: "
         f"{first_evidence_seconds:.2f}s"
     )
-    with page.expect_download() as download_info:
     page.get_by_role("button", name="Contract Studio", exact=True).click()
     page.get_by_label("Name", exact=True).fill("Order response compatibility")
     page.get_by_label("Observation").select_option("compatible_responses")
