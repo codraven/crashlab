@@ -63,7 +63,8 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
     page.get_by_role("button", name="Queue run").click()
     expect(page.get_by_text("missing_field observed 1 times")).to_be_visible(timeout=20000)
     expect(page.locator(".assertion .badge")).to_have_text("failed")
-    expect(page.locator(".run-row")).to_have_count(2)
+    # The project history now contains the guided run, the custom run, and its imported-capsule replay.
+    expect(page.locator(".run-row")).to_have_count(3)
 
     page.get_by_role("button", name="Experiment Studio", exact=True).click()
     page.get_by_role("heading", name="Business scenarios").wait_for()
