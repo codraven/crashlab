@@ -113,7 +113,14 @@ export class App implements OnInit, OnDestroy {
 
   ngOnInit(): void { void this.action(async () => {
     this.projects.set(await this.get<Project[]>(API + '/projects'));
-    this.restoreLocation();
+    const params = new URLSearchParams(window.location.search);
+    const requestedView = this.pages.find(page => page === params.get('view')) ?? 'Overview';
+    const requestedProject = params.get('project') ?? '';
+    this.view.set(requestedView);
+    const projectId = this.projects().some(project => project.id === requestedProject)
+      ? requestedProject
+      : this.projects()[0]?.id ?? '';
+    await this.selectProject(projectId);
     window.addEventListener('popstate', this.restoreLocation);
   }); }
 
