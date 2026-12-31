@@ -14,14 +14,26 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
         executable_path=os.environ.get("CRASHLAB_CHROMIUM"),
     )
     page = browser.new_page(viewport={"width": 1280, "height": 800})
+    # Include the first navigation and initial render in the first-evidence budget.
+    first_visit_started = monotonic()
     page.goto(base)
     expect(page.get_by_role("heading", name="Crash your software before the real world does.")).to_be_visible()
 
-    onboarding_started = monotonic()
-    page.get_by_label("New project name").fill(f"Checkout QA {uuid4().hex[:8]}")
-    page.get_by_role("button", name="Create project").click()
-    expect(page.get_by_role("heading", name="Dependency topology")).to_be_visible()
-
+    onboarding_started = first_visit_started
+    page.get_by_role("button", name="Run a guided first experiment").click()
+    expect(page.get_by_role("heading", name="Run History")).to_be_visible()
+    expect(page.get_by_text("missing_field observed 1 times")).to_be_visible(timeout=20000)
+    expect(page.locator(".assertion .badge")).to_have_text("failed")
+    first_evidence_seconds = monotonic() - onboarding_started
+    first_evidence_budget_seconds = 60
+    print(
+        f"Guided first-visit evidence elapsed_seconds={first_evidence_seconds:.2f} "
+        f"budget_seconds={first_evidence_budget_seconds}"
+    )
+    assert first_evidence_seconds <= first_evidence_budget_seconds, (
+        f"Guided first experiment exceeded the {first_evidence_budget_seconds}s budget: "
+        f"{first_evidence_seconds:.2f}s"
+    )
     page.get_by_role("button", name="Contract Studio", exact=True).click()
     page.get_by_label("Name", exact=True).fill("Order response compatibility")
     page.get_by_label("Observation").select_option("compatible_responses")
@@ -42,7 +54,6 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
     page.get_by_role("button", name="Queue run").click()
     expect(page.get_by_text("missing_field observed 1 times")).to_be_visible(timeout=20000)
     expect(page.locator(".assertion .badge")).to_have_text("failed")
-    print(f"Warm-stack first evidence in {monotonic() - onboarding_started:.2f} seconds")
     with page.expect_download() as download_info:
         page.get_by_role("button", name="Export capsule").click()
     capsule = directory + "/checkout.json"
@@ -52,7 +63,8 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
     page.get_by_role("button", name="Queue run").click()
     expect(page.get_by_text("missing_field observed 1 times")).to_be_visible(timeout=20000)
     expect(page.locator(".assertion .badge")).to_have_text("failed")
-    expect(page.locator(".run-row")).to_have_count(2)
+    # The project history now contains the guided run, the custom run, and its imported-capsule replay.
+    expect(page.locator(".run-row")).to_have_count(3)
 
     page.get_by_role("button", name="Experiment Studio", exact=True).click()
     page.get_by_role("heading", name="Business scenarios").wait_for()

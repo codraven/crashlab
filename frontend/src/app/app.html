@@ -45,6 +45,12 @@
               <label>New project name <input name="projectName" [(ngModel)]="projectName" maxlength="100" required></label>
               <button mat-stroked-button [disabled]="busy() || !projectName.trim()">Create project</button>
             </form>
+            @if (!project() || !experiments().length || !contracts().length) {
+              <div class="guided-start">
+                <p><strong>New to CrashLab?</strong> Create a safe sample project, run a controlled checkout failure, and inspect the evidence without configuring each item yourself.</p>
+                <button mat-flat-button type="button" [disabled]="busy()" (click)="startGuidedExperiment()">Run a guided first experiment</button>
+              </div>
+            }
           </section>
           @if (project()) {
             <section class="panel">

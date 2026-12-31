@@ -163,6 +163,51 @@ export class App implements OnInit, OnDestroy {
     await this.selectProject(project.id);
   }); }
 
+  startGuidedExperiment(): void { void this.action(async () => {
+    let project = this.project();
+    if (!project) {
+      this.notice.set('Step 1 of 4 · Creating your isolated project…');
+      project = await this.post<Project>(API + '/projects', { name: 'My first CrashLab project' });
+      this.projects.update(projects => [...projects, project!]);
+      await this.selectProject(project.id);
+    }
+
+    const projectUrl = API + '/projects/' + project.id;
+    this.notice.set('Step 2 of 4 · Preparing a simple business contract…');
+    let contract = this.contracts().find(item => item.document.name === 'First experiment contract');
+    if (!contract) {
+      contract = await this.post<Definition>(projectUrl + '/contracts', {
+        name: 'First experiment contract',
+        rules: [{ name: 'Compatible responses', observation: 'compatible_responses', operator: 'eq', expected: 1 }],
+      });
+      this.contracts.update(items => [...items, contract!]);
+    }
+    this.contractId = contract.id;
+
+    this.notice.set('Step 3 of 4 · Preparing a controlled missing-field failure…');
+    let experiment = this.experiments().find(item => item.document.name === 'First controlled failure');
+    if (!experiment) {
+      experiment = await this.post<Definition>(projectUrl + '/experiments', {
+        name: 'First controlled failure',
+        fixture: 'checkout',
+        seed: 42,
+        concurrency: 1,
+        faults: [{ target: 'checkout', type: 'missing_field', duration_ms: 100 }],
+      });
+      this.experiments.update(items => [...items, experiment!]);
+    }
+    this.experimentId = experiment.id;
+
+    this.notice.set('Step 4 of 4 · Running the experiment and collecting evidence…');
+    const run = await this.post<Run>(projectUrl + '/experiments/' + experiment.id + '/runs', {
+      contract_id: contract.id,
+    });
+    this.runs.update(items => [run, ...items]);
+    this.open('Run History');
+    await this.selectRun(run.id);
+    this.notice.set('Your first experiment is running. Its timeline and contract evidence will appear here.');
+  }); }
+
   saveExperiment(): void { void this.action(async () => {
     const body = {
       name: this.experimentName, fixture: 'checkout', seed: this.seed, concurrency: this.concurrency,

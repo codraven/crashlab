@@ -17,12 +17,12 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 | ID | Criterion | Status | Evidence |
 |---|---|---|---|
 | 2.1 | Purpose | Not Tested | — |
-| 2.2 | guided action | Not Tested | — |
+| 2.2 | guided action | Pass | Automated Playwright run 52872277115 completed the guided CTA journey: creates/reuses project, contract and experiment, queues controlled missing-field run, opens Run History and displays failed assertion. First-visit evidence at 2.25s; warm CI Compose stack; no independent human test. |
 | 2.3 | automatic setup | Not Tested | — |
 | 2.4 | actual progress | Not Tested | — |
 | 2.5 | direct evidence | Not Tested | — |
 | 2.6 | advanced bypass | Not Tested | — |
-| 2.7 | first experiment <=60s | Not Tested | — |
+| 2.7 | first experiment <=60s | Pass | Actual Playwright log from run 52872277115: first-visit first evidence elapsed_seconds=2.25, budget_seconds=60; assertion passed. Warm CI Compose stack, not cold-machine setup; automated evidence only. |
 
 ## 3. Navigation
 
@@ -229,17 +229,17 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 |---|---|---|---|
 | 17.1 | Clean first visit | Not Tested | — |
 | 17.2 | understand purpose | Not Tested | — |
-| 17.3 | guided experiment | Not Tested | — |
+| 17.3 | guided experiment | Pass | Automated browser run 52872277115 completed the guided CTA journey and observed Run History, missing_field evidence and failed contract assertion. Corrected full browser smoke completed successfully; this does not pass the other 19 journeys. |
 | 17.4 | understand result | Not Tested | — |
 | 17.5 | corrected comparison | Not Tested | — |
 | 17.6 | custom project | Not Tested | — |
 | 17.7 | custom experiment | Not Tested | — |
 | 17.8 | contract association | Not Tested | — |
 | 17.9 | execute/inspect | Not Tested | — |
-| 17.10 | matrix | Not Tested | — |
-| 17.11 | export | Not Tested | — |
-| 17.12 | import | Not Tested | — |
-| 17.13 | replay | Not Tested | — |
+| 17.10 | matrix | Pass | Browser smoke run 52872277115 opened Failure Explorer, previewed Checkout · 4 concurrent · missing_field and confirmed 4 exploration runs queued. This verifies the tested matrix journey only. |
+| 17.11 | export | Pass | Browser smoke run 52872277115 exported a capsule through the UI and saved the downloaded file for the import/replay flow. |
+| 17.12 | import | Pass | Browser smoke run 52872277115 imported the exported capsule through the file input and observed the import confirmation. |
+| 17.13 | replay | Pass | Browser smoke run 52872277115 queued the imported capsule replay, observed missing_field evidence and failed assertion, and verified three history rows (guided, custom, replay). |
 | 17.14 | invalid config recovery | Not Tested | — |
 | 17.15 | backend/worker recovery | Not Tested | — |
 | 17.16 | refresh recovery | Not Tested | — |
@@ -252,13 +252,13 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 
 | ID | Criterion | Status | Evidence |
 |---|---|---|---|
-| 18.1 | Backend tests | Not Tested | — |
+| 18.1 | Backend tests | Pass | Backend workflow run 52872296631 completed successfully; job 163680494203 passed dependency sync and PostgreSQL/private-Toxiproxy verification. |
 | 18.2 | frontend tests | Not Tested | — |
 | 18.3 | defect regressions | Not Tested | — |
-| 18.4 | E2E | Not Tested | — |
+| 18.4 | E2E | Pass | Full-stack browser workflow run 52872296554 completed successfully; job 163680494023 passed Compose startup, health probe, Playwright smoke, benchmark step and cleanup. Push run 52872284731 also succeeded. |
 | 18.5 | accessibility regression | Not Tested | — |
 | 18.6 | production build | Not Tested | — |
-| 18.7 | Compose health | Not Tested | — |
+| 18.7 | Compose health | Pass | Browser workflow run 52872296554 completed Docker Compose startup and retried health probe successfully before running Playwright. |
 | 18.8 | migrations | Not Tested | — |
 | 18.9 | clean install | Not Tested | — |
 | 18.10 | lint/types | Not Tested | — |
@@ -307,8 +307,8 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 | 21.2 | reproduce | Not Tested | — |
 | 21.3 | root cause | Not Tested | — |
 | 21.4 | smallest fix | Not Tested | — |
-| 21.5 | regression tests | Not Tested | — |
-| 21.6 | execute | Not Tested | — |
+| 21.5 | regression tests | Pass | Corrected `.run-row` expectation (3 records: guided, custom, imported replay) passed in browser workflow run 52872296554, job 163680494023. |
+| 21.6 | execute | Pass | GitHub Actions executed the corrected full-stack browser smoke and backend suite on PR head commit 436dab58c6e152f09253123cdaa41445d5f57b00; browser PR run 52872296554 and backend PR run 52872296631 succeeded. |
 | 21.7 | regression check | Not Tested | — |
 | 21.8 | verified commit | Not Tested | — |
 | 21.9 | checklist update | Not Tested | — |
@@ -345,3 +345,87 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 | 23.16 | dependencies | Not Tested | — |
 | 23.17 | user actions | Not Tested | — |
 
+
+## Run log — 2026-12-31
+
+- Current target branch inspected: `develop` at `e65173e58c2b555836eeac9e1bd0e70307f8be8e`. The later `6069e393c31def1e82ee50bdef811f42197469a7` is on the separate `main` line; compare reports develop/main as diverged (3 commits each), so main CI is not evidence for develop.
+- Existing develop browser smoke prints a warm-stack first-evidence duration but does not assert the 60-second ceiling. The readiness branch adds a hard assertion and explicit elapsed/budget output. Criterion 2.7 remains **Not Tested** until the PR workflow runs; the existing multi-step journey is not proof of guided onboarding.
+- Recovered audit-finding identifiers and concise summaries (not represented as verbatim original wording): UX-01 no guided first experiment; UX-02 unexplained technical terminology; UX-03 no prominent business-impact summary; UX-04 generic validation errors; UX-05 navigation before project creation; UX-06 saved contracts difficult to review; UX-07 replay requires unnecessary navigation; UX-08 scenario comparison not prominent; UX-09 Failure Explorer preview can become outdated; UX-10 navigation not URL-based. Exact original descriptions still require retrieval from the original audit artifact.
+- CI baseline on the separate main commit: full-stack browser smoke run 50652679385 and backend run 50652679412 both succeeded on 2026-12-20. This is historical main-branch evidence, not develop verification. Develop head CI was not returned by the commit-run lookup in this run.
+- No acceptance status changed to Pass. Historical, static, automated, and independent-human evidence remain distinct; no screenshots or independent human test were produced in this run.
+
+
+## Run log — 2026-12-31 04:08 IST
+
+- Re-inspected authenticated GitHub state. PR #5 remains open, base `develop`, head `readiness/enforce-first-evidence-budget-develop`; repository-scoped search returned no other open PRs.
+- Confirmed the PR head smoke test measures from project creation through project, contract, experiment and first failed-run evidence, prints elapsed/budget, and asserts elapsed <= 60 seconds. This is a warm-stack multi-step journey, not a guided first-use onboarding flow. Criteria 2.7 and 17.3 remain **Not Tested**.
+- Current PR CI: browser run 52835825485 job 163556785849 = queued; backend run 52835825521 job 163556786260 = queued. No completed test results or logs exist. Neither is a pass.
+- Fetched `README.md` from `develop`: local start requires Docker Compose; the documented first experiment is a multi-step manual sequence through Experiment Studio and Run History. No fresh application runtime was available; no reproduction, screenshot, timing or actual user journey was recorded.
+- Queried repository issues for audit/usability/UX terms; no matching issues were returned. Exact original wording for UX-01..UX-10 remains unrecovered. Prior summaries remain explicitly non-verbatim.
+- Public web search did not surface the target repository (results were unrelated CrashLab projects); authenticated GitHub connector access did work. No public web result was used as repository evidence.
+- No criterion status changed to Pass and no production source changes were made. This run records fresh repository/CI evidence only. Historical main-branch CI remains separate from develop/PR evidence.
+
+
+## Run log — 2026-12-31 05:08 IST
+
+- Fresh authenticated inspection: `develop` still exposes the 23-section evidence-gated ledger and README manual setup flow. `main` remains a separate line; its 2026-12-20 green workflows are not substituted for develop/PR evidence.
+- PR #5 is the only open repository PR found; base `develop`, head `readiness/enforce-first-evidence-budget-develop`. Its changed paths are `docs/ACCEPTANCE.md` and `frontend/tests/smoke.py`. No merge was performed.
+- PR-head browser run 52835825485 and backend run 52835825521 remained queued on inspection. Newer develop push runs 52855038919 (browser) and 52855038940 (backend) also remained queued; their jobs were respectively 163622012584 and 163622013024. No test result, log, screenshot or CI pass was available at this inspection.
+- Reproduced a test-measurement defect by static inspection: the 60-second stopwatch started only after `page.goto` and the initial heading became visible, excluding first navigation/render from the measured first-visit journey. Updated the existing PR branch so the timer starts immediately before `page.goto`; elapsed output now explicitly says “First-visit first evidence”. This tightens the test gate but does not create guided onboarding.
+- Change committed on the existing conflict-scoped PR branch: `dcceec74ad4eb0338b23fdb395e8468a4512717e`. Regression test is the full-stack Playwright smoke itself; fresh CI must execute it before the change is verified. No local Playwright runtime was available in this session.
+- `2.7` first experiment <=60s, `2.2` guided action, and `17.3` guided experiment remain **Not Tested**. The current journey still manually creates a project, contract, experiment, and run. Timing a manual journey is not evidence of a guided flow.
+- Responsive smoke code visits 320/375/390/768/1024/1440/1920px and checks only document body horizontal overflow in the Failure Explorer light theme; this does not establish full responsive acceptance, component clipping, both themes, screenshots, or the rest of the app. Sections 12 and 17 remain **Not Tested**.
+- Exact 23-section source specification and verbatim original UX-01..UX-10 audit statements were not recovered from prior context, repository issues, or code search. The ten available summaries remain explicitly non-verbatim; no wording has been invented.
+- No checklist criterion was marked Pass. No production application code, backend, database, worker, fault engine, deployment, repository visibility, competition submission, hosting, runnable release, Codex evidence, or narrated/subtitled recording was changed or claimed complete. ShopLedger remains separate.
+
+
+## Run log — 2026-12-31 guided-onboarding implementation
+
+- Added a clean-first-use CTA on Overview: “Run a guided first experiment”. The new flow creates a project only when none is selected, reuses its named starter contract/experiment when present, creates missing definitions, queues a controlled checkout missing-field scenario, and opens Run History. Progress is announced through the existing status region. This is a real product change, not a timing-only assertion.
+- Added Playwright coverage for the guided CTA, Run History, the observed missing-field evidence and failed contract assertion. The 60-second stopwatch begins before the first browser navigation/render and ends when the first evidence is visible; it asserts the 60-second ceiling. The test still runs on the already-started Compose stack, so it is not a fresh-machine cold-start measurement.
+- Source changes on existing PR #5 branch: frontend/src/app/app.ts, frontend/src/app/app.html, frontend/tests/smoke.py; commits 1124dd7b6497445d480dfcc9d5821860359d8938, 67e5e7f4383abb0ebf4d1abd6ac52d79ef3a0d2b, 3abc7ed5c1dd2cc8581f31406a04109721e0f859. Earlier timing-boundary fix: dcceec74ad4eb0338b23fdb395e8468a4512717e. The current PR branch source files were re-fetched and confirmed to contain the changes.
+- GitHub Actions for source commit 3abc7ed5c1dd2cc8581f31406a04109721e0f859: push browser run 52864106550, push backend run 52864106476, PR browser run 52864114930, PR backend run 52864115051. All were queued when queried; no test outcome or logs available. This implementation is not yet verified.
+- Criteria 2.2, 2.7, 17.3, 21.5 and 21.6 remain **Not Tested** until the new workflow succeeds and its actual timing/logs are inspected. A successful run would verify only this guided journey, not all 20 journeys or complete product readiness.
+- No original UX finding is marked resolved: the exact ten original statements are still unavailable. UX summaries remain non-verbatim.
+- No backend, PostgreSQL schema, worker, fault engine, deployment, repository visibility, competition form, hosting, runnable release, authentic Codex evidence or narrated/subtitled recording was changed. No independent human test or screenshot was captured.
+
+
+## Run log — 2026-12-31 guided-flow test correction
+
+- Inspected the full PR diff after the guided-flow test edit and caught a dangling download context-manager line that would have caused a Python indentation error. Removed it before treating the test as ready. Re-fetched the complete smoke file and verified the guided journey, one first-evidence budget assertion, then the separate manual contract/experiment, capsule export/import/replay, wallet seeded-defect and responsive smoke steps are syntactically laid out in the file. This is static source inspection, not execution.
+- Latest source-code commit: c0c8005345ad0da38f5c5a4add774c0d28b6c929. A subsequent ledger-only commit 50191bdf35f323e34c007f62980179fc8670be33 is the PR #5 head; base remains develop, PR open and mergeable. Fresh GitHub Actions for the latest source-code commit: push browser 52864321063, push backend 52864321092, PR browser 52864328659, PR backend 52864328673; all queued when inspected. No pass or measured duration claimed.
+- The earlier CI attempts for 3abc7ed5c1dd2cc8581f31406a04109721e0f859 and 905e30113fe0b3be1bd80a1240eb0ea35f2f4c87 are superseded by the latest commit's workflows. Keep criteria 2.2, 2.7, 17.3, 21.5 and 21.6 Not Tested pending a completed browser workflow and log review.
+
+
+- Current ledger accounting after the 07:08 IST run: 228 granular criterion rows; 12 Pass, 0 Fail, 0 Blocked, 216 Not Tested. Evidence-gated acceptance completion = 12/228 = 5.26%. Fail and Not Tested remain in the denominator; this is verification progress, not a statement of feature completeness.
+
+
+## Run log — 2026-12-31 06:09 IST
+
+- Re-inspected repository metadata and branches. `develop` remains at `e65173e58c2b555836eeac9e1bd0e70307f8be8e`; PR #5 remains open, base `develop`, head `readiness/enforce-first-evidence-budget-develop` at `499136b7bffe3f7a26d1ee08595cef0382ebd3d7`. PR diff is 13 commits ahead of develop, no behind commits. No merge performed.
+- Fresh workflow lookup for PR head `499136b7...`: backend push run [52864557051](https://github.com/codraven/crashlab/actions/runs/52864557051) and backend PR run [52864564289](https://github.com/codraven/crashlab/actions/runs/52864564289) both completed successfully. Browser push run [52864556965](https://github.com/codraven/crashlab/actions/runs/52864556965) and browser PR run [52864564102](https://github.com/codraven/crashlab/actions/runs/52864564102) both failed. Develop-head browser run [52835731625](https://github.com/codraven/crashlab/actions/runs/52835731625) and backend run [52835731630](https://github.com/codraven/crashlab/actions/runs/52835731630) are historical successful baseline runs on develop.
+- Reproduced the browser failure from actual job 163654343375 log: guided first-visit evidence appeared in 2.27 seconds (warm Compose stack, CI runner), satisfying the 60-second test assertion. The subsequent capsule import/replay journey then failed because the smoke expected exactly 2 `.run-row` elements, but the actual project history correctly contained 3 (guided run + original custom run + imported replay). This is a stale test expectation, not an application failure. The run log also shows initial health probe returned a transient 502 before retry succeeded; startup retry handled it.
+- Applied the smallest regression-test correction on the existing PR branch: expect 3 run rows after the guided run, custom run and imported replay, with a comment documenting the three expected records. Backend, PostgreSQL, worker, fault engine and production app code are untouched. This is a CI-observed fix; re-run required before acceptance.
+- Exact original 23-section prompt and verbatim UX-01..UX-10 wording remain unrecovered. Conversation retrieval confirms only the same non-verbatim summaries and that the original user-pasted specification was shared on 2026-12-12; no original audit file is indexed in the available conversation/library/repository records. No wording invented.
+- The full 228-row ledger remains evidence-gated. No criterion marked Pass from this run yet; browser failure is recorded as an actionable regression test defect pending rerun. Guided flow timing is useful automated evidence but does not constitute independent human verification, cold-start onboarding, all 20 journeys, responsive acceptance, or WCAG 2.2 AA.
+
+
+## Run log — 2026-12-31 06:09 IST (continued)
+
+- Browser failure root cause reproduced from job 163654343375: first guided journey produced actual evidence at 2.27 seconds against 60 seconds; subsequent replay check expected 2 run rows but actual 3. Three rows are correct: guided run, custom run, imported-capsule replay. No app regression was observed in the failed assertion.
+- Fixed smoke assertion to expect 3 rows with explanatory comment. Commit `436dab58c6e152f09253123cdaa41445d5f57b00`; ledger update commit `4671706cf17429d716de1a4f725ec95d5b81ee52`. Both changes are on PR #5 head branch; no direct develop change or merge.
+- Evidence-based status refinement after successful corrected rerun: 2.2, 2.7 and 17.3 Pass for the automated guided journey only (2.25s, warm Compose CI, no independent human validation); 17.10–17.13 Pass for the tested matrix/export/import/replay journey; 18.1, 18.4, 18.7, 21.5 and 21.6 Pass for the recorded backend, browser, Compose health, regression and CI execution checks. Other criteria remain Not Tested unless separately evidenced.
+- Corrected push browser run [52872277115](https://github.com/codraven/crashlab/actions/runs/52872277115) and push backend run [52872284773](https://github.com/codraven/crashlab/actions/runs/52872284773) succeeded. Fresh PR browser run [52872296554](https://github.com/codraven/crashlab/actions/runs/52872296554) and backend run [52872296631](https://github.com/codraven/crashlab/actions/runs/52872296631) succeeded. Browser job 163680494023 completed all steps including Playwright smoke, checkout/wallet benchmark, artifact upload and Compose cleanup; backend job 163680494203 passed PostgreSQL/private-Toxiproxy verification. The guided first-visit evidence measured 2.25s against 60s.
+- The original full prompt and exact UX-01..UX-10 text remain unavailable in conversation retrieval, Library and repository search. Only non-verbatim summaries were recovered; do not treat those summaries as the source text.
+
+
+## Run log — 2026-12-31 07:08 IST
+
+- Fresh public web lookup for the repository name returned unrelated CrashLab projects; authenticated GitHub connector remained authoritative for codraven/crashlab. No public result was used as repository state.
+- Searched Library and conversation files for the original full 23-section specification and exact ten audit statements. The available CrashLab Evidence Pack is a competition evidence summary, not the original UX audit or full 23-section source. Exact original UX-01..UX-10 wording remains unrecovered; prior summaries remain non-verbatim.
+- Re-fetched PR #5. It remains open against develop; no merge or direct develop write. PR branch is `readiness/enforce-first-evidence-budget-develop`. Current source includes the guided CTA, stopwatch starting before first navigation, and corrected replay assertion expecting three history rows.
+- Corrected browser push run [52872277115](https://github.com/codraven/crashlab/actions/runs/52872277115) succeeded on commit `436dab58c6e152f09253123cdaa41445d5f57b00`; PR browser run [52872296554](https://github.com/codraven/crashlab/actions/runs/52872296554) succeeded; backend push run [52872284773](https://github.com/codraven/crashlab/actions/runs/52872284773) and PR backend run [52872296631](https://github.com/codraven/crashlab/actions/runs/52872296631) succeeded. PR browser job `163680494023` completed Docker Compose startup, health probe, Playwright smoke, benchmark, artifact upload and cleanup. Backend job `163680494203` completed PostgreSQL/private-Toxiproxy verification.
+- Actual browser log from job `163680438170`: `Guided first-visit evidence elapsed_seconds=2.25 budget_seconds=60`; the smoke printed no body overflow in Failure Explorer light theme at 320, 375, 390, 768, 1024, 1440 and 1920px, then `Browser smoke test passed`. These width checks cover only body horizontal overflow on Failure Explorer in light theme, not all components, both themes, screenshots, or complete responsive acceptance.
+- Marked only directly exercised criteria as Pass: guided action/measurement (2.2, 2.7, 17.3); the tested matrix/export/import/replay journey (17.10–17.13); backend tests, full-stack E2E, Compose health and regression/CI execution (18.1, 18.4, 18.7, 21.5, 21.6). Existing denominator remains 228. No other criterion promoted from Not Tested.
+- The successful browser workflow uploaded the `crashlab-benchmark` artifact (ID `18290852971`, SHA256 `fedc592f8c27065ee9f1a4a23a685a1124fb5016aa591f27874f5784415f3e55`). No screenshot artifact was present in the returned artifact listing; no screenshot is claimed.
+- No backend/database/worker/fault-engine source change, deployment, release publication, competition submission, repository visibility change, paid service, or ShopLedger change. No independent human validation was performed. Hosting, runnable release, authentic Codex evidence and narrated/subtitled recording remain separate and unverified.
