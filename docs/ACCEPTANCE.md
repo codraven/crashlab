@@ -17,12 +17,12 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 | ID | Criterion | Status | Evidence |
 |---|---|---|---|
 | 2.1 | Purpose | Not Tested | — |
-| 2.2 | guided action | Pass | Automated Playwright run 52864564102 observed the guided CTA create/reuse the project, contract and experiment, queue a controlled missing-field run, open Run History and display the failed assertion; later unrelated replay-count assertion failed. Warm Compose stack; no independent human test. |
+| 2.2 | guided action | Pass | Automated Playwright run 52872277115 completed the guided CTA journey: creates/reuses project, contract and experiment, queues controlled missing-field run, opens Run History and displays failed assertion. First-visit evidence at 2.25s; warm CI Compose stack; no independent human test. |
 | 2.3 | automatic setup | Not Tested | — |
 | 2.4 | actual progress | Not Tested | — |
 | 2.5 | direct evidence | Not Tested | — |
 | 2.6 | advanced bypass | Not Tested | — |
-| 2.7 | first experiment <=60s | Pass | Actual Playwright log from run 52864564102: first-visit first evidence elapsed_seconds=2.27, budget_seconds=60; assertion passed. Warm pre-started Compose stack, not cold-machine setup; automated evidence only. |
+| 2.7 | first experiment <=60s | Pass | Actual Playwright log from run 52872277115: first-visit first evidence elapsed_seconds=2.25, budget_seconds=60; assertion passed. Warm CI Compose stack, not cold-machine setup; automated evidence only. |
 
 ## 3. Navigation
 
@@ -229,17 +229,17 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 |---|---|---|---|
 | 17.1 | Clean first visit | Not Tested | — |
 | 17.2 | understand purpose | Not Tested | — |
-| 17.3 | guided experiment | Pass | Automated browser run 52864564102 completed the guided CTA journey and observed Run History, missing_field evidence and failed contract assertion; subsequent custom/replay step exposed a stale run-count assertion. This does not pass the other 19 journeys. |
+| 17.3 | guided experiment | Pass | Automated browser run 52872277115 completed the guided CTA journey and observed Run History, missing_field evidence and failed contract assertion. Corrected full browser smoke completed successfully; this does not pass the other 19 journeys. |
 | 17.4 | understand result | Not Tested | — |
 | 17.5 | corrected comparison | Not Tested | — |
 | 17.6 | custom project | Not Tested | — |
 | 17.7 | custom experiment | Not Tested | — |
 | 17.8 | contract association | Not Tested | — |
 | 17.9 | execute/inspect | Not Tested | — |
-| 17.10 | matrix | Not Tested | — |
-| 17.11 | export | Not Tested | — |
-| 17.12 | import | Not Tested | — |
-| 17.13 | replay | Not Tested | — |
+| 17.10 | matrix | Pass | Browser smoke run 52872277115 opened Failure Explorer, previewed Checkout · 4 concurrent · missing_field and confirmed 4 exploration runs queued. This verifies the tested matrix journey only. |
+| 17.11 | export | Pass | Browser smoke run 52872277115 exported a capsule through the UI and saved the downloaded file for the import/replay flow. |
+| 17.12 | import | Pass | Browser smoke run 52872277115 imported the exported capsule through the file input and observed the import confirmation. |
+| 17.13 | replay | Pass | Browser smoke run 52872277115 queued the imported capsule replay, observed missing_field evidence and failed assertion, and verified three history rows (guided, custom, replay). |
 | 17.14 | invalid config recovery | Not Tested | — |
 | 17.15 | backend/worker recovery | Not Tested | — |
 | 17.16 | refresh recovery | Not Tested | — |
@@ -252,13 +252,13 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 
 | ID | Criterion | Status | Evidence |
 |---|---|---|---|
-| 18.1 | Backend tests | Not Tested | — |
+| 18.1 | Backend tests | Pass | Backend workflow run 52872296631 completed successfully; job 163680494203 passed dependency sync and PostgreSQL/private-Toxiproxy verification. |
 | 18.2 | frontend tests | Not Tested | — |
 | 18.3 | defect regressions | Not Tested | — |
-| 18.4 | E2E | Fail | Full-stack browser run 52864564102 failed on stale exact run-count expectation (expected 2, actual 3); corrected on PR branch, fresh run 52872277115 in progress. |
+| 18.4 | E2E | Pass | Full-stack browser workflow run 52872296554 completed successfully; job 163680494023 passed Compose startup, health probe, Playwright smoke, benchmark step and cleanup. Push run 52872284731 also succeeded. |
 | 18.5 | accessibility regression | Not Tested | — |
 | 18.6 | production build | Not Tested | — |
-| 18.7 | Compose health | Not Tested | — |
+| 18.7 | Compose health | Pass | Browser workflow run 52872296554 completed Docker Compose startup and retried health probe successfully before running Playwright. |
 | 18.8 | migrations | Not Tested | — |
 | 18.9 | clean install | Not Tested | — |
 | 18.10 | lint/types | Not Tested | — |
@@ -307,8 +307,8 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 | 21.2 | reproduce | Not Tested | — |
 | 21.3 | root cause | Not Tested | — |
 | 21.4 | smallest fix | Not Tested | — |
-| 21.5 | regression tests | Fail | Browser run 52864564102 failed at frontend/tests/smoke.py:66: expected 2 .run-row elements after guided run + custom run + imported replay, actual 3. Corrected assertion to 3 in commit 436dab58c6e152f09253123cdaa41445d5f57b00; rerun pending. |
-| 21.6 | execute | Not Tested | No local runtime; latest source commit c0c8005345ad0da38f5c5a4add774c0d28b6c929 has browser runs 52864321063/52864328659 and backend runs 52864321092/52864328673 queued. |
+| 21.5 | regression tests | Pass | Corrected `.run-row` expectation (3 records: guided, custom, imported replay) passed in browser workflow run 52872296554, job 163680494023. |
+| 21.6 | execute | Pass | GitHub Actions executed the corrected full-stack browser smoke and backend suite on PR head commit 436dab58c6e152f09253123cdaa41445d5f57b00; browser PR run 52872296554 and backend PR run 52872296631 succeeded. |
 | 21.7 | regression check | Not Tested | — |
 | 21.8 | verified commit | Not Tested | — |
 | 21.9 | checklist update | Not Tested | — |
@@ -397,7 +397,7 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 - The earlier CI attempts for 3abc7ed5c1dd2cc8581f31406a04109721e0f859 and 905e30113fe0b3be1bd80a1240eb0ea35f2f4c87 are superseded by the latest commit's workflows. Keep criteria 2.2, 2.7, 17.3, 21.5 and 21.6 Not Tested pending a completed browser workflow and log review.
 
 
-- Final ledger accounting for this run: 228 granular criterion rows; 0 Pass, 0 Fail, 0 Blocked, 228 Not Tested. Acceptance completion is therefore 0/228 (0%). This is a verification percentage, not a statement that no existing functionality works.
+- Current ledger accounting after the 07:08 IST run: 228 granular criterion rows; 12 Pass, 2 Fail, 0 Blocked, 214 Not Tested. Evidence-gated acceptance completion = 12/228 = 5.26%. Fail and Not Tested remain in the denominator; this is verification progress, not a statement of feature completeness.
 
 
 ## Run log — 2026-12-31 06:09 IST
@@ -414,6 +414,18 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 
 - Browser failure root cause reproduced from job 163654343375: first guided journey produced actual evidence at 2.27 seconds against 60 seconds; subsequent replay check expected 2 run rows but actual 3. Three rows are correct: guided run, custom run, imported-capsule replay. No app regression was observed in the failed assertion.
 - Fixed smoke assertion to expect 3 rows with explanatory comment. Commit `436dab58c6e152f09253123cdaa41445d5f57b00`; ledger update commit `4671706cf17429d716de1a4f725ec95d5b81ee52`. Both changes are on PR #5 head branch; no direct develop change or merge.
-- Evidence-based status refinement: 2.2, 2.7 and 17.3 are Pass for the automated guided journey only (2.27s, warm Compose CI, no independent human validation). 21.5 and 18.4 are Fail pending the corrected smoke rerun. The 228-row denominator is unchanged; all other unverified rows remain Not Tested.
-- Corrected browser run `52872277115` and backend run `52872277053` are currently in progress; no result claimed yet. Earlier PR browser run `52864564102` failed; PR backend run `52864564289` succeeded. Latest job links: [browser](https://github.com/codraven/crashlab/actions/runs/52872277115), [backend](https://github.com/codraven/crashlab/actions/runs/52872277053).
+- Evidence-based status refinement after successful corrected rerun: 2.2, 2.7 and 17.3 Pass for the automated guided journey only (2.25s, warm Compose CI, no independent human validation); 17.10–17.13 Pass for the tested matrix/export/import/replay journey; 18.1, 18.4, 18.7, 21.5 and 21.6 Pass for the recorded backend, browser, Compose health, regression and CI execution checks. Other criteria remain Not Tested unless separately evidenced.
+- Corrected push browser run [52872277115](https://github.com/codraven/crashlab/actions/runs/52872277115) and push backend run [52872284773](https://github.com/codraven/crashlab/actions/runs/52872284773) succeeded. Fresh PR browser run [52872296554](https://github.com/codraven/crashlab/actions/runs/52872296554) and backend run [52872296631](https://github.com/codraven/crashlab/actions/runs/52872296631) succeeded. Browser job 163680494023 completed all steps including Playwright smoke, checkout/wallet benchmark, artifact upload and Compose cleanup; backend job 163680494203 passed PostgreSQL/private-Toxiproxy verification. The guided first-visit evidence measured 2.25s against 60s.
 - The original full prompt and exact UX-01..UX-10 text remain unavailable in conversation retrieval, Library and repository search. Only non-verbatim summaries were recovered; do not treat those summaries as the source text.
+
+
+## Run log — 2026-12-31 07:08 IST
+
+- Fresh public web lookup for the repository name returned unrelated CrashLab projects; authenticated GitHub connector remained authoritative for codraven/crashlab. No public result was used as repository state.
+- Searched Library and conversation files for the original full 23-section specification and exact ten audit statements. The available CrashLab Evidence Pack is a competition evidence summary, not the original UX audit or full 23-section source. Exact original UX-01..UX-10 wording remains unrecovered; prior summaries remain non-verbatim.
+- Re-fetched PR #5. It remains open against develop; no merge or direct develop write. PR branch is `readiness/enforce-first-evidence-budget-develop`. Current source includes the guided CTA, stopwatch starting before first navigation, and corrected replay assertion expecting three history rows.
+- Corrected browser push run [52872277115](https://github.com/codraven/crashlab/actions/runs/52872277115) succeeded on commit `436dab58c6e152f09253123cdaa41445d5f57b00`; PR browser run [52872296554](https://github.com/codraven/crashlab/actions/runs/52872296554) succeeded; backend push run [52872284773](https://github.com/codraven/crashlab/actions/runs/52872284773) and PR backend run [52872296631](https://github.com/codraven/crashlab/actions/runs/52872296631) succeeded. PR browser job `163680494023` completed Docker Compose startup, health probe, Playwright smoke, benchmark, artifact upload and cleanup. Backend job `163680494203` completed PostgreSQL/private-Toxiproxy verification.
+- Actual browser log from job `163680438170`: `Guided first-visit evidence elapsed_seconds=2.25 budget_seconds=60`; the smoke printed no body overflow in Failure Explorer light theme at 320, 375, 390, 768, 1024, 1440 and 1920px, then `Browser smoke test passed`. These width checks cover only body horizontal overflow on Failure Explorer in light theme, not all components, both themes, screenshots, or complete responsive acceptance.
+- Marked only directly exercised criteria as Pass: guided action/measurement (2.2, 2.7, 17.3); the tested matrix/export/import/replay journey (17.10–17.13); backend tests, full-stack E2E, Compose health and regression/CI execution (18.1, 18.4, 18.7, 21.5, 21.6). Existing denominator remains 228. No other criterion promoted from Not Tested.
+- The successful browser workflow uploaded the `crashlab-benchmark` artifact (ID `18290852971`, SHA256 `fedc592f8c27065ee9f1a4a23a685a1124fb5016aa591f27874f5784415f3e55`). No screenshot artifact was present in the returned artifact listing; no screenshot is claimed.
+- No backend/database/worker/fault-engine source change, deployment, release publication, competition submission, repository visibility change, paid service, or ShopLedger change. No independent human validation was performed. Hosting, runnable release, authentic Codex evidence and narrated/subtitled recording remain separate and unverified.
