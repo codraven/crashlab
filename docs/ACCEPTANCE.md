@@ -441,3 +441,7 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 - Criteria 3.1, 3.3 and 3.4 remain Not Tested pending successful browser execution. Existing 12/228 Pass accounting remains unchanged; no additional acceptance status is claimed.
 - Exact original wording for the ten UX audit findings and complete original 23-section source document remains unrecovered. Non-verbatim UX-01..UX-10 summaries are not substituted.
 - No backend, database, worker or fault-engine source changed. No merge, deployment, release publication, competition submission, visibility change, paid service or ShopLedger change.
+
+
+- Follow-up static review caught a nested `action()` call in initial route restoration, which could clear the shared busy state before project loading finished. Corrected startup to parse/restore the route inside its existing action and reserve the event handler for subsequent `popstate` events. Commit: `898064f17e42d86f22525a9c7397002d24cf27e8`. The smoke URL assertion was also changed to a supported direct Playwright URL check in commit `b0689672fe91832dc6052882de85a96a303bff65`.
+- Latest known CI lookup for `898064f17e42d86f22525a9c7397002d24cf27e8`: pull_request runs not yet returned; push runs not yet returned. Treat CI as pending/unverified; no navigation pass claimed.
