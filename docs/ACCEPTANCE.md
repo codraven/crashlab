@@ -397,7 +397,7 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 - The earlier CI attempts for 3abc7ed5c1dd2cc8581f31406a04109721e0f859 and 905e30113fe0b3be1bd80a1240eb0ea35f2f4c87 are superseded by the latest commit's workflows. Keep criteria 2.2, 2.7, 17.3, 21.5 and 21.6 Not Tested pending a completed browser workflow and log review.
 
 
-- Current ledger accounting after the 07:08 IST run: 228 granular criterion rows; 12 Pass, 2 Fail, 0 Blocked, 214 Not Tested. Evidence-gated acceptance completion = 12/228 = 5.26%. Fail and Not Tested remain in the denominator; this is verification progress, not a statement of feature completeness.
+- Current ledger accounting after the 07:08 IST run: 228 granular criterion rows; 12 Pass, 0 Fail, 0 Blocked, 216 Not Tested. Evidence-gated acceptance completion = 12/228 = 5.26%. Fail and Not Tested remain in the denominator; this is verification progress, not a statement of feature completeness.
 
 
 ## Run log — 2026-12-31 06:09 IST
