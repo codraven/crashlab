@@ -100,12 +100,34 @@ export class App implements OnInit, OnDestroy {
   experimentId = '';
   contractId = '';
 
+  private readonly restoreLocation = (): void => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedView = this.pages.find(page => page === params.get('view')) ?? 'Overview';
+    const requestedProject = params.get('project') ?? '';
+    this.view.set(requestedView);
+    const projectId = this.projects().some(project => project.id === requestedProject)
+      ? requestedProject
+      : this.projects()[0]?.id ?? '';
+    void this.action(async () => this.selectProject(projectId));
+  };
+
   ngOnInit(): void { void this.action(async () => {
     this.projects.set(await this.get<Project[]>(API + '/projects'));
-    await this.selectProject(this.projects()[0]?.id ?? '');
+    const params = new URLSearchParams(window.location.search);
+    const requestedView = this.pages.find(page => page === params.get('view')) ?? 'Overview';
+    const requestedProject = params.get('project') ?? '';
+    this.view.set(requestedView);
+    const projectId = this.projects().some(project => project.id === requestedProject)
+      ? requestedProject
+      : this.projects()[0]?.id ?? '';
+    await this.selectProject(projectId);
+    window.addEventListener('popstate', this.restoreLocation);
   }); }
 
-  ngOnDestroy(): void { this.stream?.close(); }
+  ngOnDestroy(): void {
+    this.stream?.close();
+    window.removeEventListener('popstate', this.restoreLocation);
+  }
 
   toggleTheme(): void {
     this.dark.update(value => !value);
@@ -115,13 +137,23 @@ export class App implements OnInit, OnDestroy {
   open(view: View): void {
     this.view.set(view);
     this.notice.set('');
+    this.syncLocation(true);
   }
 
-  async selectProject(id: string): Promise<void> {
+  private syncLocation(push: boolean): void {
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', this.view());
+    if (this.projectId()) url.searchParams.set('project', this.projectId());
+    else url.searchParams.delete('project');
+    window.history[push ? 'pushState' : 'replaceState']({}, '', url);
+  }
+
+  async selectProject(id: string, pushHistory = false): Promise<void> {
     this.stream?.close();
     this.selected.set(null);
     this.evidence.set(null);
     this.projectId.set(id);
+    this.syncLocation(pushHistory);
     this.experiments.set([]);
     this.businessScenarios.set([]);
     this.assistantEnabled.set(false);
@@ -154,13 +186,58 @@ export class App implements OnInit, OnDestroy {
     this.contractId = contracts[0]?.id ?? '';
   }
 
-  switchProject(id: string): void { void this.action(() => this.selectProject(id)); }
+  switchProject(id: string): void { void this.action(() => this.selectProject(id, true)); }
 
   createProject(): void { void this.action(async () => {
     const project = await this.post<Project>(API + '/projects', { name: this.projectName });
     this.projects.update(projects => [...projects, project]);
     this.projectName = '';
     await this.selectProject(project.id);
+  }); }
+
+  startGuidedExperiment(): void { void this.action(async () => {
+    let project = this.project();
+    if (!project) {
+      this.notice.set('Step 1 of 4 · Creating your isolated project…');
+      project = await this.post<Project>(API + '/projects', { name: 'My first CrashLab project' });
+      this.projects.update(projects => [...projects, project!]);
+      await this.selectProject(project.id);
+    }
+
+    const projectUrl = API + '/projects/' + project.id;
+    this.notice.set('Step 2 of 4 · Preparing a simple business contract…');
+    let contract = this.contracts().find(item => item.document.name === 'First experiment contract');
+    if (!contract) {
+      contract = await this.post<Definition>(projectUrl + '/contracts', {
+        name: 'First experiment contract',
+        rules: [{ name: 'Compatible responses', observation: 'compatible_responses', operator: 'eq', expected: 1 }],
+      });
+      this.contracts.update(items => [...items, contract!]);
+    }
+    this.contractId = contract.id;
+
+    this.notice.set('Step 3 of 4 · Preparing a controlled missing-field failure…');
+    let experiment = this.experiments().find(item => item.document.name === 'First controlled failure');
+    if (!experiment) {
+      experiment = await this.post<Definition>(projectUrl + '/experiments', {
+        name: 'First controlled failure',
+        fixture: 'checkout',
+        seed: 42,
+        concurrency: 1,
+        faults: [{ target: 'checkout', type: 'missing_field', duration_ms: 100 }],
+      });
+      this.experiments.update(items => [...items, experiment!]);
+    }
+    this.experimentId = experiment.id;
+
+    this.notice.set('Step 4 of 4 · Running the experiment and collecting evidence…');
+    const run = await this.post<Run>(projectUrl + '/experiments/' + experiment.id + '/runs', {
+      contract_id: contract.id,
+    });
+    this.runs.update(items => [run, ...items]);
+    this.open('Run History');
+    await this.selectRun(run.id);
+    this.notice.set('Your first experiment is running. Its timeline and contract evidence will appear here.');
   }); }
 
   saveExperiment(): void { void this.action(async () => {
