@@ -17,12 +17,12 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 | ID | Criterion | Status | Evidence |
 |---|---|---|---|
 | 2.1 | Purpose | Not Tested | — |
-| 2.2 | guided action | Not Tested | Added Overview CTA and startGuidedExperiment() to create/reuse the sample contract and experiment, queue a controlled missing-field run, and open Run History; browser CI pending. |
+| 2.2 | guided action | Pass | Automated Playwright run 52864564102 observed the guided CTA create/reuse the project, contract and experiment, queue a controlled missing-field run, open Run History and display the failed assertion; later unrelated replay-count assertion failed. Warm Compose stack; no independent human test. |
 | 2.3 | automatic setup | Not Tested | — |
 | 2.4 | actual progress | Not Tested | — |
 | 2.5 | direct evidence | Not Tested | — |
 | 2.6 | advanced bypass | Not Tested | — |
-| 2.7 | first experiment <=60s | Not Tested | Playwright now starts timing before first page.goto, clicks the guided CTA, waits for first failure evidence, and asserts <=60s; CI pending, no measured result yet. |
+| 2.7 | first experiment <=60s | Pass | Actual Playwright log from run 52864564102: first-visit first evidence elapsed_seconds=2.27, budget_seconds=60; assertion passed. Warm pre-started Compose stack, not cold-machine setup; automated evidence only. |
 
 ## 3. Navigation
 
@@ -229,7 +229,7 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 |---|---|---|---|
 | 17.1 | Clean first visit | Not Tested | — |
 | 17.2 | understand purpose | Not Tested | — |
-| 17.3 | guided experiment | Not Tested | Playwright journey invokes guided CTA and checks Run History plus failed assertion evidence; CI pending, not yet executed. |
+| 17.3 | guided experiment | Pass | Automated browser run 52864564102 completed the guided CTA journey and observed Run History, missing_field evidence and failed contract assertion; subsequent custom/replay step exposed a stale run-count assertion. This does not pass the other 19 journeys. |
 | 17.4 | understand result | Not Tested | — |
 | 17.5 | corrected comparison | Not Tested | — |
 | 17.6 | custom project | Not Tested | — |
@@ -255,7 +255,7 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 | 18.1 | Backend tests | Not Tested | — |
 | 18.2 | frontend tests | Not Tested | — |
 | 18.3 | defect regressions | Not Tested | — |
-| 18.4 | E2E | Not Tested | — |
+| 18.4 | E2E | Fail | Full-stack browser run 52864564102 failed on stale exact run-count expectation (expected 2, actual 3); corrected on PR branch, fresh run 52872277115 in progress. |
 | 18.5 | accessibility regression | Not Tested | — |
 | 18.6 | production build | Not Tested | — |
 | 18.7 | Compose health | Not Tested | — |
@@ -307,7 +307,7 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 | 21.2 | reproduce | Not Tested | — |
 | 21.3 | root cause | Not Tested | — |
 | 21.4 | smallest fix | Not Tested | — |
-| 21.5 | regression tests | Not Tested | Guided-flow Playwright smoke added; execution pending GitHub Actions. |
+| 21.5 | regression tests | Fail | Browser run 52864564102 failed at frontend/tests/smoke.py:66: expected 2 .run-row elements after guided run + custom run + imported replay, actual 3. Corrected assertion to 3 in commit 436dab58c6e152f09253123cdaa41445d5f57b00; rerun pending. |
 | 21.6 | execute | Not Tested | No local runtime; latest source commit c0c8005345ad0da38f5c5a4add774c0d28b6c929 has browser runs 52864321063/52864328659 and backend runs 52864321092/52864328673 queued. |
 | 21.7 | regression check | Not Tested | — |
 | 21.8 | verified commit | Not Tested | — |
@@ -408,3 +408,12 @@ Baseline: develop `af906e2c0a7969ebe5c6c87fb556c37dde0e5a7c`. README inspected; 
 - Applied the smallest regression-test correction on the existing PR branch: expect 3 run rows after the guided run, custom run and imported replay, with a comment documenting the three expected records. Backend, PostgreSQL, worker, fault engine and production app code are untouched. This is a CI-observed fix; re-run required before acceptance.
 - Exact original 23-section prompt and verbatim UX-01..UX-10 wording remain unrecovered. Conversation retrieval confirms only the same non-verbatim summaries and that the original user-pasted specification was shared on 2026-12-12; no original audit file is indexed in the available conversation/library/repository records. No wording invented.
 - The full 228-row ledger remains evidence-gated. No criterion marked Pass from this run yet; browser failure is recorded as an actionable regression test defect pending rerun. Guided flow timing is useful automated evidence but does not constitute independent human verification, cold-start onboarding, all 20 journeys, responsive acceptance, or WCAG 2.2 AA.
+
+
+## Run log — 2026-12-31 06:09 IST (continued)
+
+- Browser failure root cause reproduced from job 163654343375: first guided journey produced actual evidence at 2.27 seconds against 60 seconds; subsequent replay check expected 2 run rows but actual 3. Three rows are correct: guided run, custom run, imported-capsule replay. No app regression was observed in the failed assertion.
+- Fixed smoke assertion to expect 3 rows with explanatory comment. Commit `436dab58c6e152f09253123cdaa41445d5f57b00`; ledger update commit `4671706cf17429d716de1a4f725ec95d5b81ee52`. Both changes are on PR #5 head branch; no direct develop change or merge.
+- Evidence-based status refinement: 2.2, 2.7 and 17.3 are Pass for the automated guided journey only (2.27s, warm Compose CI, no independent human validation). 21.5 and 18.4 are Fail pending the corrected smoke rerun. The 228-row denominator is unchanged; all other unverified rows remain Not Tested.
+- Corrected browser run `52872277115` and backend run `52872277053` are currently in progress; no result claimed yet. Earlier PR browser run `52864564102` failed; PR backend run `52864564289` succeeded. Latest job links: [browser](https://github.com/codraven/crashlab/actions/runs/52872277115), [backend](https://github.com/codraven/crashlab/actions/runs/52872277053).
+- The original full prompt and exact UX-01..UX-10 text remain unavailable in conversation retrieval, Library and repository search. Only non-verbatim summaries were recovered; do not treat those summaries as the source text.
