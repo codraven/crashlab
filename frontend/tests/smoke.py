@@ -35,7 +35,7 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
         f"{first_evidence_seconds:.2f}s"
     )
     page.get_by_role("button", name="Contract Studio", exact=True).click()
-    expect(page).to_have_url(lambda url: "view=Contract+Studio" in url or "view=Contract%20Studio" in url)
+    assert "view=Contract+Studio" in page.url or "view=Contract%20Studio" in page.url, page.url
     expect(page.get_by_role("heading", name="Contract Studio")).to_be_visible()
     page.reload()
     expect(page.get_by_role("heading", name="Contract Studio")).to_be_visible()
